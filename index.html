@@ -5863,7 +5863,7 @@
         /* Boisko Piłki Nożnej (płynna transmisja telewizyjna 2D · 60fps) */
         .football-pitch-wrap { position:relative; background:linear-gradient(135deg,#0d331d,#082012); border-radius:16px; border:2px solid rgba(255,255,255,.22); overflow:hidden; padding:8px; transition:border-color .25s ease; }
         .tv-stage-box { position:relative; border-radius:10px; overflow:hidden; }
-        .tv-cut-curtain { position:absolute; inset:0; z-index:4; pointer-events:none; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:10px; opacity:0; background:radial-gradient(circle at center, rgba(15,23,42,.90), rgba(5,10,20,.96)); will-change:opacity; }
+        .tv-cut-curtain { position:absolute; inset:0; z-index:4; pointer-events:none; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:10px; opacity:0; background:radial-gradient(circle at center, rgba(15,23,42,.96), rgba(5,10,20,.99)); will-change:opacity; }
         .tv-cut-pill { pointer-events:auto; cursor:pointer; padding:8px 16px; border-radius:999px; background:linear-gradient(135deg, rgba(234,179,8,.24), rgba(16,185,129,.22)); border:1.5px solid rgba(250,204,21,.72); color:#fef08a; font-weight:900; font-size:.78rem; letter-spacing:.05em; text-transform:uppercase; box-shadow:0 8px 24px rgba(0,0,0,.45); text-align:center; display:inline-flex; align-items:center; gap:8px; transition:transform .12s ease, border-color .15s ease; }
         .tv-cut-pill:hover { transform:scale(1.03); border-color:#fef08a; }
         .tv-cut-skip { font-size:.66rem; font-weight:800; padding:2px 7px; border-radius:999px; background:rgba(255,255,255,.14); color:#f8fafc; letter-spacing:.02em; text-transform:none; }
@@ -28242,14 +28242,14 @@
             }
         }
 
-        function computeCutTransitionState(cutT, snapKey, label, maxAlpha = 0.90, pureLabel = false) {
+        function computeCutTransitionState(cutT, snapKey, label, maxAlpha = 0.98, pureLabel = false) {
             if (snapKey && skippedTvTransitionKeys.has(snapKey)) {
                 return { freezePose: false, cutSnapKey: snapKey, transition: null };
             }
             const isPure = !!(pureLabel || label === "⚽ Aurum TV");
-            // cutT ∈ [0..1]: 0..0.42 = zasłonięcie starej pozy, 0.42..0.56 = snap za kurtyną, 0.56..1 = odsłonięcie nowej akcji
-            const CLOSE_END = 0.42;
-            const HOLD_END = 0.56;
+            // cutT ∈ [0..1]: 0..0.40 = zasłonięcie starej pozy, 0.40..0.58 = pełna kurtyna i snap, 0.58..1 = odsłonięcie nowej akcji
+            const CLOSE_END = 0.40;
+            const HOLD_END = 0.58;
             if (cutT < CLOSE_END) {
                 return {
                     freezePose: true,
@@ -28263,6 +28263,70 @@
                 cutSnapKey: snapKey,
                 transition: { active: alpha > 0.01, alpha, label, pureLabel: isPure, snapKey, phase: "OUT" }
             };
+        }
+
+        // Gwarancja fizyczna dla klatek kluczowych (NBA + akcje bramkowe Piłki Nożnej):
+        // podczas podania lub przerzutu żaden zawodnik nie może biec szybciej niż lecąca piłka ani wyprzedzać podania.
+        function enforceKeyframeBallSpeedLimits(kfs, sportKind = "nba") {
+            if (!Array.isArray(kfs) || kfs.length < 2) return kfs;
+            const isNba = sportKind === "nba";
+            const minPassDist = isNba ? 45 : 55;
+            const defRatio = isNba ? 0.42 : 0.40;
+            const beatenRatio = isNba ? 0.26 : 0.24;
+            const attRatio = isNba ? 0.50 : 0.50;
+            const nearPasserR = isNba ? 85 : 95;
+            const longPassR = isNba ? 90 : 115;
+            const gkIndex = isNba ? -1 : 0;
+            const out = kfs.map(k => ({
+                ...k,
+                att: Array.isArray(k.att) ? k.att.map(p => [p[0], p[1]]) : [],
+                def: Array.isArray(k.def) ? k.def.map(p => [p[0], p[1]]) : []
+            }));
+
+            const clampPt = (prevPt, curPt, maxDist) => {
+                if (!prevPt || !curPt || prevPt[0] < -50 || curPt[0] < -50) return;
+                const dx = curPt[0] - prevPt[0];
+                const dy = curPt[1] - prevPt[1];
+                const d = Math.hypot(dx, dy);
+                if (d > maxDist && d > 0.0001) {
+                    const s = maxDist / d;
+                    curPt[0] = prevPt[0] + dx * s;
+                    curPt[1] = prevPt[1] + dy * s;
+                }
+            };
+
+            for (let i = 0; i < out.length - 1; i++) {
+                const k0 = out[i];
+                const k1 = out[i + 1];
+                const tk = k1.trailKind || "";
+                if (tk !== "PASS" && tk !== "TURNOVER") continue;
+                const bDist = Math.hypot(k1.bx - k0.bx, k1.by - k0.by);
+                if (bDist <= minPassDist) continue;
+
+                const attCount = k0.att.length;
+                const recvAttIdx = (k1.carrier >= 0 && k1.carrier < attCount) ? k1.carrier : -1;
+                const recvDefIdx = (k1.carrier >= attCount) ? (k1.carrier - attCount) : -1;
+                const maxDefBase = Math.max(12, bDist * defRatio);
+                const maxAttBase = Math.max(16, bDist * attRatio);
+
+                for (let p = 0; p < k1.def.length; p++) {
+                    if (p === recvDefIdx || p === gkIndex) continue;
+                    const startToPasser = Math.hypot(k0.def[p][0] - k0.bx, k0.def[p][1] - k0.by);
+                    const cap = (bDist > longPassR && startToPasser < nearPasserR)
+                        ? Math.min(maxDefBase, Math.max(12, bDist * beatenRatio))
+                        : maxDefBase;
+                    clampPt(k0.def[p], k1.def[p], cap);
+                }
+                for (let p = 0; p < k1.att.length; p++) {
+                    if (p === recvAttIdx || p === gkIndex) continue;
+                    const startToPasser = Math.hypot(k0.att[p][0] - k0.bx, k0.att[p][1] - k0.by);
+                    const cap = (tk === "TURNOVER" && bDist > longPassR && startToPasser < nearPasserR)
+                        ? Math.min(maxAttBase, Math.max(12, bDist * beatenRatio))
+                        : maxAttBase;
+                    clampPt(k0.att[p], k1.att[p], cap);
+                }
+            }
+            return out;
         }
 
         function tvEvalMonotoneHermiteScalar(ts, ys, idx, u, rawT) {
@@ -28348,7 +28412,15 @@
             const rawT = sportClamp((u - k0.t) / span, 0, 1);
             const pEase = k1.isTension ? (0.5 - 0.5 * Math.cos(Math.pow(rawT, 0.85) * Math.PI)) : tvSmoothstep(rawT);
             const bMode = k1.ballEase || "smooth";
-            const bEase = bMode === "linear" ? rawT : bMode === "fast" ? (1 - Math.pow(1 - rawT, 1.85)) : pEase;
+            const passLenSeg = Math.hypot(k1.bx - k0.bx, k1.by - k0.by);
+            const isPassFly = (k1.trailKind === "PASS" || k1.trailKind === "TURNOVER") && passLenSeg > 45;
+            const bEase = bMode === "linear"
+                ? rawT
+                : isPassFly
+                    ? (1 - Math.pow(1 - rawT, 2.25))
+                    : bMode === "fast"
+                        ? (1 - Math.pow(1 - rawT, 1.85))
+                        : pEase;
 
             const cAtt = k1.carrier >= 0 && k1.carrier < k0.att.length ? k1.carrier : -1;
             const cDef = k1.carrier >= k0.att.length ? (k1.carrier - k0.att.length) : -1;
@@ -28522,7 +28594,7 @@
             const paceMul = Number.isFinite(target.paceMul) ? sportClamp(target.paceMul, 0.65, 1.35) : 1.0;
             const omegaP = (kind === "nba" ? 13.5 : 10.8) * Math.sqrt(paceMul);
             const expP = Math.exp(-omegaP * dt);
-            const maxPVel = kind === "nba" ? 680 : 440;
+            const maxPVel = kind === "nba" ? 540 : 380;
             const springDampPt = (pos, vel, tx, ty) => {
                 if (!pos || !vel) return;
                 if (tx < -50 || pos[0] < -50) { pos[0] = tx; pos[1] = ty; vel[0] = 0; vel[1] = 0; return; }
@@ -28563,9 +28635,9 @@
                 springDampPt(st.a[i], st.aVel[i], target.a[i][0], target.a[i][1]);
             }
 
-            const bAlpha = target.fastBall ? (1 - Math.exp(-dt * 28.0)) : (1 - Math.exp(-dt * 22.0));
+            const bAlpha = target.fastBall ? (1 - Math.exp(-dt * 30.0)) : (1 - Math.exp(-dt * 24.0));
             const bzAlpha = 1 - Math.exp(-dt * 24.0);
-            const maxBStep = 1380 * dt;
+            const maxBStep = 1480 * dt;
             if (target.ball) {
                 const isFlyKind = !!(target.ball.kind && ["PASS", "GOAL", "SAVE", "POST", "SHOT_MAKE", "SHOT_3_MAKE", "SHOT_2_MAKE", "FT_MAKE", "MISS", "REBOUND", "TURNOVER"].includes(target.ball.kind));
                 const flyProg = target.ball.progress ?? 1;
@@ -28683,17 +28755,20 @@
                 const oppIdx = rIdx === 1 ? 2 : 1;
                 const s1 = setOff.map(p => [...p]);
                 s1[4] = [sx(660), elbowY];
+                // Obrona reaguje na aktualną pozycję piłki (NIE przewiduje przyszłego podania przed jego wykonaniem!)
+                const d0 = shiftDefHelp(setDef, setOff[0][0], setOff[0][1], s1);
                 const d1 = shiftDefHelp(setDef, s1[rIdx][0], s1[rIdx][1], s1);
                 const s2 = s1.map(p => [...p]);
                 s2[3] = [sx(806), wingY + (wingY < 235 ? 6 : -6)];
                 s2[oppIdx] = [sx(686), oppIdx === 1 ? 66 : 404];
-                const d2 = shiftDefHelp(setDef, s2[3][0], s2[3][1], s2);
+                const d2 = shiftDefHelp(setDef, s2[4][0], s2[4][1], s2);
+                const d3 = shiftDefHelp(setDef, s2[3][0], s2[3][1], s2);
                 kfs = [
                     { t: 0.0, att: setOff, def: setDef, bx: setOff[0][0], by: setOff[0][1], bz: 0, carrier: 0, phaseText: `${clutchNote}🔁 Atak pozycyjny — czytanie rotacji obrony` },
-                    { t: 0.24, att: s1, def: d1, bx: setOff[0][0], by: setOff[0][1], bz: 0, carrier: 0, phaseText: "🔁 Wyjście na skrzydło — przygotowanie linii podania" },
+                    { t: 0.24, att: s1, def: d0, bx: setOff[0][0], by: setOff[0][1], bz: 0, carrier: 0, phaseText: "🔁 Wyjście na skrzydło — przygotowanie linii podania" },
                     { t: 0.48, att: s1, def: d1, bx: s1[rIdx][0], by: s1[rIdx][1], bz: 0, carrier: rIdx, trailKind: "PASS", arcZ: 0.22, phaseText: "🔁 Podanie na skrzydło" },
                     { t: 0.72, att: s2, def: d2, bx: s2[4][0], by: s2[4][1], bz: 0, carrier: 4, trailKind: "PASS", arcZ: 0.18, phaseText: "🔄 Otwarcie gry przez High Post — strzelec ustawia róg" },
-                    { t: 1.0, att: s2, def: d2, bx: s2[3][0], by: s2[3][1], bz: 0, carrier: 3, trailKind: "PASS", arcZ: 0.28, isTension: true, phaseText: "🔁 Przerzut na słabą stronę po serii podań!" }
+                    { t: 1.0, att: s2, def: d3, bx: s2[3][0], by: s2[3][1], bz: 0, carrier: 3, trailKind: "PASS", arcZ: 0.28, isTension: true, phaseText: "🔁 Przerzut na słabą stronę po serii podań!" }
                 ];
             } else if (kind === "SCREEN") {
                 const sScr = setOff.map(p => [...p]);
@@ -29029,6 +29104,7 @@
             if (hit) return hit;
             const sx = x => (toRight ? x : 900 - x);
             const built = buildNBAChoreoKeyframes(match, ev, evIdx, sx, toRight ? 832 : 68, 235);
+            if (built && Array.isArray(built.kfs)) built.kfs = enforceKeyframeBallSpeedLimits(built.kfs, "nba");
             if (nbaChoreoCache.size > 160) nbaChoreoCache.clear();
             nbaChoreoCache.set(key, built);
             return built;
@@ -29036,7 +29112,7 @@
 
         function checkNBASeamContinuity(match, prevEv, nextEv, evIdx) {
             if (!prevEv || evIdx <= 0) return { needsCut: false, pLast: null, prevCarrier: 0 };
-            const seamKey = `${match.id}|v3|${evIdx}|${prevEv.period}|${prevEv.actionKind || ""}|${prevEv.isLastFt ? 1 : 0}|${prevEv.isOffReb ? 1 : 0}|${prevEv.team || ""}|${nextEv.period}|${nextEv.actionKind || ""}|${nextEv.team || ""}`;
+            const seamKey = `${match.id}|v4|${evIdx}|${prevEv.period}|${prevEv.actionKind || ""}|${prevEv.isLastFt ? 1 : 0}|${prevEv.isOffReb ? 1 : 0}|${prevEv.team || ""}|${nextEv.period}|${nextEv.actionKind || ""}|${nextEv.team || ""}`;
             const cachedSeam = nbaSeamCache.get(seamKey);
             if (cachedSeam) return cachedSeam;
             const saveSeam = (res) => {
@@ -29044,7 +29120,8 @@
                 nbaSeamCache.set(seamKey, res);
                 return res;
             };
-            // Kurtyna przejściowa przy zmianie kwarty / połowy (zmiana koszy).
+            const nextTeamNm = getNBATeamShort(nextEv.team === "HOME" ? match.homeTeam : match.awayTeam);
+            // 1. Zmiana kwarty / połowy (zmiana koszy)
             if (prevEv.period !== nextEv.period || (prevEv.period <= 2 && nextEv.period > 2)) {
                 return saveSeam({ needsCut: true, label: `🏀 Aurum TV · Q${nextEv.period}` });
             }
@@ -29057,9 +29134,9 @@
             const curBuilt = getCachedNBAChoreoKeyframes(match, nextEv, evIdx, hoopSide);
             const kNextTarget = curBuilt.kfs[Math.min(1, curBuilt.kfs.length - 1)];
 
+            // 2. Rzuty wolne: płynne oddanie piłki w tej samej serii (1/2 -> 2/2), cięcie TV przed pierwszym FT po faulu
             if (isNextFt) {
                 if (isPrevFt && !prevEv.isLastFt && prevEv.team === nextEv.team) {
-                    // Kolejny rzut wolny w tej samej wizycie: płynne oddanie piłki od obręczy/sędziego do strzelca!
                     return saveSeam({
                         needsCut: false,
                         pLast,
@@ -29069,32 +29146,48 @@
                         maxDisp: 0
                     });
                 }
-                // Pierwszy rzut wolny po faulu (martwa piłka): krótkie cięcie TV zamiast sprintu przez cały parkiet
-                const ftTeamNm = getNBATeamShort(nextEv.team === "HOME" ? match.homeTeam : match.awayTeam);
-                return saveSeam({ needsCut: true, label: `⚖️ RZUTY WOLNE · ${ftTeamNm}` });
+                return saveSeam({ needsCut: true, label: `⚖️ RZUTY WOLNE · ${nextTeamNm}` });
             }
-            if (isPrevFt && prevEv.isLastFt && prevEv.actionKind === "FT_MISS" && prevEv.isOffReb && nextEv.team === prevEv.team) {
-                return saveSeam({ needsCut: false, pLast, prevCarrier: 4, isPostScore: false, maxDisp: 0 });
+            // 3. Po ostatnim rzucie wolnym: kontynuacja tylko po zbiórce w ataku, inaczej krótki przerywnik TV
+            if (isPrevFt && prevEv.isLastFt) {
+                if (prevEv.actionKind === "FT_MISS" && prevEv.isOffReb && nextEv.team === prevEv.team) {
+                    return saveSeam({ needsCut: false, pLast, prevCarrier: 4, isPostScore: false, maxDisp: 0 });
+                }
+                return saveSeam({ needsCut: true, label: `🏀 Aurum TV · WZNOWIENIE` });
             }
+            // 4. Po każdym trafionym koszu i przy każdej zmianie posiadania -> krótki przerywnik TV (zero teleportacji przez parkiet!)
             const isPrevScore = ["SHOT_3_MAKE", "SHOT_2_MAKE", "FT_MAKE"].includes(prevEv.actionKind);
+            if (isPrevScore) {
+                return saveSeam({ needsCut: true, label: `🏀 Aurum TV · ${nextTeamNm}` });
+            }
             const endInfo = getNBAEventEndInfo(prevEv);
+            if (endInfo.endTeam !== nextEv.team) {
+                return saveSeam({ needsCut: true, label: `🏀 Aurum TV · ${nextTeamNm}` });
+            }
 
-            if (!pLast || !kNextTarget) return saveSeam({ needsCut: false, pLast: null, prevCarrier: endInfo.endCarrierIdx, maxDisp: 0 });
+            if (!pLast || !kNextTarget) return saveSeam({ needsCut: true, label: `🏀 Aurum TV · ${nextTeamNm}` });
 
+            // 5. Kontynuacja tej samej drużyny: sprawdź dystans WSZYSTKICH 10 zawodników (atak + obrona)
             const prevHomeOff = prevEv.team === "HOME";
             const curHomeOff = nextEv.team === "HOME";
             const pAtt = (curHomeOff === prevHomeOff) ? pLast.att : pLast.def;
+            const pDef = (curHomeOff === prevHomeOff) ? pLast.def : pLast.att;
             let maxDisp = 0;
             for (let i = 0; i < 5; i++) {
-                const d = Math.hypot(pAtt[i][0] - kNextTarget.att[i][0], pAtt[i][1] - kNextTarget.att[i][1]);
-                if (d > maxDisp) maxDisp = d;
+                maxDisp = Math.max(
+                    maxDisp,
+                    Math.hypot(pAtt[i][0] - kNextTarget.att[i][0], pAtt[i][1] - kNextTarget.att[i][1]),
+                    Math.hypot(pDef[i][0] - kNextTarget.def[i][0], pDef[i][1] - kNextTarget.def[i][1])
+                );
             }
-            // Płynne przejście w biegu między kolejnymi posiadaniami (bez czarnej kurtyny i bez stop-klatek!)
+            if (maxDisp > 165) {
+                return saveSeam({ needsCut: true, label: `🏀 Aurum TV · ${nextTeamNm}` });
+            }
             return saveSeam({
                 needsCut: false,
                 pLast,
-                prevCarrier: isPrevScore ? -1 : endInfo.endCarrierIdx,
-                isPostScore: isPrevScore,
+                prevCarrier: endInfo.endCarrierIdx,
+                isPostScore: false,
                 maxDisp
             });
         }
@@ -29121,27 +29214,12 @@
                     bz: pLast.bz || 0,
                     carrier: startCarrier
                 };
-                // Przy długim powrocie/kontrze rozciągnij pierwszy segment, aby zawodnicy płynnie przebiegli parkiet zamiast biec pod limitem prędkości
-                if ((seamlessInfo.maxDisp || 0) > 260 && kfs.length >= 3 && nextK1.t < 0.50 && nextK1.t > 0.01) {
-                    const lastBeforeShot = kfs.length >= 4 ? kfs[kfs.length - 2].t : 0.94;
-                    const anchorEnd = Math.min(0.96, Math.max(0.76, lastBeforeShot));
-                    const dispT1 = (seamlessInfo.maxDisp || 0) > 360 ? 0.48 : 0.36;
-                    const targetT1 = Math.min(anchorEnd - 0.22, Math.max(nextK1.t, dispT1));
-                    const oldT1 = nextK1.t;
-                    if (targetT1 > oldT1 && anchorEnd > targetT1 + 0.18) {
-                        for (let i = 1; i < kfs.length - 1; i++) {
-                            if (kfs[i].t <= anchorEnd) {
-                                const frac = (kfs[i].t - oldT1) / Math.max(0.0001, anchorEnd - oldT1);
-                                kfs[i] = { ...kfs[i], t: targetT1 + frac * (anchorEnd - targetT1) };
-                            }
-                        }
-                    }
-                }
-                if ((seamlessInfo.isConsecutiveFt || seamlessInfo.isPostScore || startCarrier !== kfs[1].carrier) && !kfs[1].trailKind && Math.hypot(kfs[1].bx - kfs[0].bx, kfs[1].by - kfs[0].by) > 18) {
-                    kfs[1] = { ...kfs[1], trailKind: "PASS", ballEase: "fast", arcZ: kfs[1].arcZ || 0.24 };
+                if ((seamlessInfo.isConsecutiveFt || seamlessInfo.isPostScore || startCarrier !== nextK1.carrier) && !nextK1.trailKind && Math.hypot(nextK1.bx - kfs[0].bx, nextK1.by - kfs[0].by) > 18) {
+                    kfs[1] = { ...nextK1, trailKind: "PASS", ballEase: "fast", arcZ: nextK1.arcZ || 0.24 };
                 }
             }
 
+            kfs = enforceKeyframeBallSpeedLimits(kfs, "nba");
             const isFtPlay = nextEv?.actionKind === "FT_MAKE" || nextEv?.actionKind === "FT_MISS";
             const clampedU = sportClamp(u, 0, 1);
             const f = evalWaypointTimeline(kfs, clampedU, evIdx, { continuous: true, disableLivingDrift: isFtPlay && clampedU > 0.35 });
@@ -29244,19 +29322,19 @@
                 : Math.max(1, Math.min(24, Math.ceil(24 * (1 - u * 0.85))));
 
             if (seam.needsCut) {
-                const cutFrac = sportClamp(340 / Math.max(1200, tEnd - tStart), 0.06, 0.14);
+                const cutFrac = sportClamp(460 / Math.max(1500, tEnd - tStart), 0.10, 0.19);
                 const snapKey = `nba:${nextIdx}:q${quarter}`;
                 if (u < cutFrac) {
                     const cutT = u / cutFrac;
-                    const tr = computeCutTransitionState(cutT, snapKey, seam.label);
+                    const tr = computeCutTransitionState(cutT, snapKey, seam.label, 0.98);
                     if (tr.freezePose && prevEv) {
                         const prevSide = prevEv.team || "HOME";
                         const prevHoop = prevEv.court?.hoopSide || (prevEv.period <= 2 ? (prevSide === "HOME" ? "RIGHT" : "LEFT") : (prevSide === "HOME" ? "LEFT" : "RIGHT"));
                         const prevPose = buildNBAPossessionChoreo(match, nextIdx > 1 ? events[nextIdx - 2] : null, prevEv, nextIdx - 1, prevSide === "HOME", prevHoop, 1.0, null);
                         return { ...prevPose, empty: false, matchId, status: match.status, quarter, clock: clockStr, shotClock, paceMul, ...tr };
                     }
-                    // Nie zamrażaj pozycji podczas odsłaniania kurtyny — płynnie rozwijaj u od momentu snap!
-                    const outProg = sportClamp((cutT - 0.42) / 0.58, 0, 1) * (cutFrac * 0.55);
+                    // Po pełnym zasłonięciu kurtyną (snap) nowa akcja rusza płynnie już przy jej odsłanianiu
+                    const outProg = sportClamp((cutT - 0.40) / 0.60, 0, 1) * (cutFrac * 0.55);
                     const startPose = buildNBAPossessionChoreo(match, prevEv, nextEv, nextIdx, side === "HOME", hoopSide, outProg, seam);
                     return { ...startPose, empty: false, matchId, status: match.status, quarter, clock: clockStr, shotClock, paceMul, ...tr };
                 }
@@ -30337,11 +30415,84 @@
             }
         }
 
+        // Gwarancja fizyczna dla otwartej gry w Piłce Nożnej:
+        // podczas podania/przerzutu żaden zawodnik nie może biec szybciej od piłki (ani zdążyć z pressingu na bramkarzu przed adresata!).
+        function enforceFootballPassSpeedLimits(startSnap, endSnap, fromTeam, toTeam, fromCarrier, toCarrier, durSec, opts = {}) {
+            const safeDur = Math.max(0.25, Number(durSec) || 1.5);
+            const rawPassDist = Math.hypot(endSnap.bx - startSnap.bx, endSnap.by - startSnap.by);
+            const isTurnover = !!opts.isTurnover;
+            const MAX_DEF_PX_S = 58;
+            const MAX_ATT_PX_S = 66;
+            const MAX_GK_PX_S = 26;
+            const clampX = x => sportClamp(x, 54, 846);
+            const clampY = y => sportClamp(y, 44, 456);
+            const clampPt = (prevPt, curPt, maxDist, isGk = false) => {
+                if (!prevPt || !curPt || prevPt[0] < -50 || curPt[0] < -50) return;
+                const dx = curPt[0] - prevPt[0];
+                const dy = curPt[1] - prevPt[1];
+                const d = Math.hypot(dx, dy);
+                if (d > maxDist && d > 0.0001) {
+                    const s = maxDist / d;
+                    curPt[0] = isGk ? sportClamp(prevPt[0] + dx * s, 44, 856) : clampX(prevPt[0] + dx * s);
+                    curPt[1] = isGk ? sportClamp(prevPt[1] + dy * s, 212, 288) : clampY(prevPt[1] + dy * s);
+                }
+            };
+
+            const sAtt = toTeam === "H" ? startSnap.h : startSnap.a;
+            const eAtt = toTeam === "H" ? endSnap.h : endSnap.a;
+            const sDef = toTeam === "H" ? startSnap.a : startSnap.h;
+            const eDef = toTeam === "H" ? endSnap.a : endSnap.h;
+
+            // 1. Najpierw ogranicz ruch odbiorcy (tylko przy zwykłym podaniu) — piłka ląduje dokładnie tam, gdzie faktycznie zdąży dobiec!
+            if (!isTurnover && toCarrier >= 1 && sAtt[toCarrier] && eAtt[toCarrier]) {
+                const maxRecv = rawPassDist > 55
+                    ? Math.min(MAX_ATT_PX_S * safeDur, Math.max(30, rawPassDist * 0.52))
+                    : MAX_ATT_PX_S * safeDur;
+                const beforeX = eAtt[toCarrier][0], beforeY = eAtt[toCarrier][1];
+                clampPt(sAtt[toCarrier], eAtt[toCarrier], maxRecv, false);
+                if (eAtt[toCarrier][0] !== beforeX || eAtt[toCarrier][1] !== beforeY) {
+                    endSnap.bx = eAtt[toCarrier][0];
+                    endSnap.by = eAtt[toCarrier][1];
+                }
+            }
+
+            const passDist = Math.hypot(endSnap.bx - startSnap.bx, endSnap.by - startSnap.by);
+            const maxDefBase = passDist > 55
+                ? Math.min(MAX_DEF_PX_S * safeDur, Math.max(20, passDist * 0.40))
+                : MAX_DEF_PX_S * safeDur;
+            const maxAttBase = passDist > 55
+                ? Math.min(MAX_ATT_PX_S * safeDur, Math.max(24, passDist * 0.50))
+                : MAX_ATT_PX_S * safeDur;
+            const maxGkBase = MAX_GK_PX_S * safeDur;
+
+            // 2. Drużyna broniąca: zawodnik pressingujący podającego (np. napastnik przy GK!) przy długim podaniu/przerzucie
+            //    zostaje z tyłu (max 25% długości podania) i nigdy nie wyprzedza piłki pod adresatem.
+            for (let i = 0; i < eDef.length; i++) {
+                if (isTurnover && i === fromCarrier) continue;
+                const isGk = i === 0;
+                if (isGk) { clampPt(sDef[i], eDef[i], maxGkBase, true); continue; }
+                const startToPasser = sDef[i] ? Math.hypot(sDef[i][0] - startSnap.bx, sDef[i][1] - startSnap.by) : Infinity;
+                const cap = (passDist > 110 && startToPasser < 95)
+                    ? Math.min(maxDefBase, Math.max(16, passDist * 0.25))
+                    : maxDefBase;
+                clampPt(sDef[i], eDef[i], cap, false);
+            }
+
+            // 3. Drużyna atakująca (bez odbiorcy / bez przechwytującego w punkcie pojedynku)
+            for (let i = 0; i < eAtt.length; i++) {
+                if (i === toCarrier) continue;
+                const isGk = i === 0;
+                if (isGk) { clampPt(sAtt[i], eAtt[i], maxGkBase, true); continue; }
+                const cap = maxAttBase;
+                clampPt(sAtt[i], eAtt[i], cap, false);
+            }
+        }
+
         function getFootballOpenSequence(match, possH, homeForm = "4-3-3", awayForm = "4-3-3") {
-            const cacheKey = `${match.id}:${possH}:${homeForm}:${awayForm}:v4`;
+            const cacheKey = `${match.id}:${possH}:${homeForm}:${awayForm}:v5`;
             if (fbOpenSeqCache.has(cacheKey)) return fbOpenSeqCache.get(cacheKey);
 
-            const rng = mulberry32(hashStringToSeed32(`${match.id}|fbseq4|${possH}|${homeForm}|${awayForm}`));
+            const rng = mulberry32(hashStringToSeed32(`${match.id}|fbseq5|${possH}|${homeForm}|${awayForm}`));
             const beats = [];
             const fbSecPerMin = Math.max(0.5, (MATCH_LIVE_DURATION_MS / 89) / 1000);
 
@@ -30471,6 +30622,9 @@
                         endSnap.by = duelPt[1];
                         // Zamiast cofać całą drużynę na własną połowę, natychmiastowy doskok + krycie linii podań!
                         applyGegenpressShape(endLoseArr, endWinArr, anchorLosingPts, duelPt[0], duelPt[1], prevAttRight, activeLoss, 1.0, tackler);
+                        // Pilnuj także na stracie, aby żaden gracz z daleka nie przebiegł szybciej niż piłka
+                        const turnoverDurSec = Math.max(0.4, (nextMin - curMin) * fbSecPerMin);
+                        enforceFootballPassSpeedLimits(curSnap, endSnap, prevTeam, newTeam, carrier, tackler, turnoverDurSec, { isTurnover: true });
 
                         const duelLabel = isInterceptedPass
                             ? "⚡ Przechwyt! Natychmiastowy gegenpressing i doskok do piłki"
@@ -30553,6 +30707,10 @@
                         activeLoss = null;
                     }
 
+                    // Bezwarunkowy limit prędkości: po przerzucie/podaniu żaden zawodnik nie może wyprzedzić piłki
+                    const beatDurSec = Math.max(0.4, (nextMin - curMin) * fbSecPerMin);
+                    enforceFootballPassSpeedLimits(curSnap, nextSnap, team, team, carrier, nextCarrier, beatDurSec, { isTurnover: false });
+
                     let label = "Budowanie ataku pozycyjnego";
                     if (gegenEndW >= 0.55) {
                         label = "🔥 Gegenpressing po stracie — doskok i krycie korytarzy podań";
@@ -30620,12 +30778,15 @@
             }
             const span = Math.max(0.01, beat.endMin - beat.startMin);
             const t = sportClamp((exactDisplayMin - beat.startMin) / span, 0, 1);
+            const passDist = Math.hypot(beat.endSnap.bx - beat.startSnap.bx, beat.endSnap.by - beat.startSnap.by);
             const pEase = tvSmoothstep(t);
             const bEase = beat.isInterceptedPass
                 ? (1 - Math.pow(1 - sportClamp(t * 1.12, 0, 1), 1.45))
                 : beat.isTurnover
                     ? tvSmoothstep(sportClamp(t * 1.18, 0, 1))
-                    : (1 - Math.pow(1 - t, 1.85));
+                    : passDist > 55
+                        ? (1 - Math.pow(1 - t, 2.25))
+                        : (1 - Math.pow(1 - t, 1.85));
 
             const h = tvCurveTeamPts(beat.startSnap.h, beat.endSnap.h, t, pEase, Math.floor(beat.startMin * 7), beat.toTeam === "H" ? beat.toCarrier : -1);
             const a = tvCurveTeamPts(beat.startSnap.a, beat.endSnap.a, t, pEase, Math.floor(beat.startMin * 11), beat.toTeam === "A" ? beat.toCarrier : -1);
@@ -30645,7 +30806,6 @@
             const refBx = bxRefForMicroRun(bx, beat.endSnap.bx);
             const refBy = Number.isFinite(beat.endSnap.by) ? beat.endSnap.by : by;
             const hRight = !beat.secondHalf;
-            const passDist = Math.hypot(beat.endSnap.bx - beat.startSnap.bx, beat.endSnap.by - beat.startSnap.by);
 
             const applyRoleMicroRun = (pts, isHomeTeam) => {
                 const teamCode = isHomeTeam ? "H" : "A";
@@ -30723,12 +30883,19 @@
                     } else {
                         // Aktywny gegenpressing tuż po stracie -> płynne przejście do zwartego bloku defensywnego
                         if (i === pressIdx && i !== beat.toCarrier) {
-                            const mult = isGegenTeam ? (1.0 + 0.45 * livePressW) : 1.0;
-                            const maxP = isGegenTeam ? (10 + 4 * livePressW) : 10;
-                            const pDx = sportClamp((bx - pts[i][0]) * (0.14 * mult), -maxP, maxP);
-                            const pDy = sportClamp((by - pts[i][1]) * (0.14 * mult), -maxP, maxP);
-                            pts[i][0] = sportClamp(pts[i][0] + pDx * env * fatigue, 54, 846);
-                            pts[i][1] = sportClamp(pts[i][1] + pDy * env * fatigue, 44, 456);
+                            const dBallNow = Math.hypot(bx - pts[i][0], by - pts[i][1]);
+                            // Podczas długiego podania tylko bliski obrońca reaguje z lekkim opóźnieniem (nie dogania piłki z drugiego końca boiska)
+                            const pressGate = (beat.isTurnover || isGegenTeam)
+                                ? 1.0
+                                : (passDist > 85 ? (dBallNow < 165 ? tvSmoothstep((t - 0.18) / 0.35) : 0.0) : 1.0);
+                            if (pressGate > 0.01) {
+                                const mult = isGegenTeam ? (1.0 + 0.45 * livePressW) : 1.0;
+                                const maxP = isGegenTeam ? (10 + 4 * livePressW) : 8;
+                                const pDx = sportClamp((bx - pts[i][0]) * (0.14 * mult), -maxP, maxP);
+                                const pDy = sportClamp((by - pts[i][1]) * (0.14 * mult), -maxP, maxP);
+                                pts[i][0] = sportClamp(pts[i][0] + pDx * env * fatigue * pressGate, 54, 846);
+                                pts[i][1] = sportClamp(pts[i][1] + pDy * env * fatigue * pressGate, 44, 456);
+                            }
                         } else if (isGegenTeam && laneHoldSet.has(i)) {
                             // Sąsiedzi aktywnie domykają korytarze podań wokół piłki (zero uciekania do tyłu!)
                             const holdX = sportClamp((bx - pts[i][0]) * (0.09 * livePressW), -7.5, 7.5);
@@ -31492,6 +31659,7 @@
                 }
             }
 
+            kfs = enforceKeyframeBallSpeedLimits(kfs, "fb");
             const f = evalWaypointTimeline(kfs, u, seed % 7);
             const baseZone = f.phaseText || "";
             const finalZone = isClutchMin && !baseZone.includes("KOŃCÓWKA") ? `${clutchPfx}${baseZone}` : baseZone;
