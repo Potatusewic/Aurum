@@ -5919,7 +5919,13 @@
         .basketball-live-layout { display:grid; grid-template-columns:minmax(0,1.42fr) minmax(260px,.85fr); gap:14px; align-items:start; }
         .basketball-court-wrap { position:relative; background:linear-gradient(135deg,#0f2920,#091914); border-radius:16px; border:2px solid rgba(255,255,255,.2); overflow:hidden; padding:8px; transition:border-color .25s ease, box-shadow .25s ease; }
         .basketball-court-wrap.is-score { border-color:#4ade80; box-shadow:0 0 18px rgba(74,222,128,.35); }
-        .nba-court-hud { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; padding:6px 10px; margin-bottom:6px; border-radius:10px; background:rgba(0,0,0,.38); color:#f8fafc; font-size:.74rem; border:1px solid rgba(255,255,255,.1); }
+        .nba-court-hud { display:flex; align-items:center; justify-content:space-between; flex-wrap:nowrap; gap:8px; min-height:36px; padding:6px 10px; margin-bottom:6px; border-radius:10px; background:rgba(0,0,0,.38); color:#f8fafc; font-size:.74rem; border:1px solid rgba(255,255,255,.1); overflow:hidden; }
+        .nba-court-hud > span { min-width:0; }
+        .nba-court-hud [data-nba-hud-zone="1"], .nba-court-hud [data-fb-hud-zone="1"] { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:56%; flex:0 1 auto; }
+        @media (max-width:640px) {
+            .nba-court-hud { flex-wrap:wrap; min-height:48px; }
+            .nba-court-hud [data-nba-hud-zone="1"], .nba-court-hud [data-fb-hud-zone="1"] { max-width:100%; }
+        }
         .basketball-court { width:100%; height:auto; display:block; }
         .court-player, .court-ball-g, .nba-ball-shadow, .nba-carrier-ring { will-change:transform; }
         .play-by-play { max-height:245px; overflow:auto; display:flex; flex-direction:column; gap:7px; }
@@ -27485,7 +27491,7 @@
         let sportsVisualRafId = 0;
         let activeSportsLiveMatchId = "";
 
-        function stepSportsVisualRaf() {
+        function stepSportsVisualRaf(rafTs) {
             sportsVisualRafId = 0;
             if (document.hidden || !appReady) return;
             const liveModal = document.getElementById("sportsLiveModal");
@@ -27494,20 +27500,24 @@
             const openT = trackModal?.classList.contains("open");
             if (!openL && !openT) return;
 
+            const perfFallback = typeof performance !== "undefined" ? performance.now() : Date.now();
+            const framePerfMs = (Number.isFinite(rafTs) && rafTs > 0 && Math.abs(perfFallback - rafTs) < 1000) ? rafTs : perfFallback;
+            const frameNowMs = getServerNowMs();
+
             let animatedAny = false;
             const scanModal = (modalEl) => {
                 if (!modalEl || !modalEl.classList.contains("open")) return;
                 modalEl.querySelectorAll("[data-fb-pitch-wrap][data-match-id]").forEach(wrap => {
                     const m = findAnyMatchById(wrap.getAttribute("data-match-id"));
                     if (m && m.status === "LIVE") {
-                        patchFootballPitchContainerDOM(wrap, m);
+                        patchFootballPitchContainerDOM(wrap, m, frameNowMs, framePerfMs);
                         animatedAny = true;
                     }
                 });
                 modalEl.querySelectorAll("[data-nba-court-wrap][data-match-id]").forEach(wrap => {
                     const m = findAnyMatchById(wrap.getAttribute("data-match-id"));
                     if (m && m.status === "LIVE") {
-                        patchNBACourtContainerDOM(wrap, m);
+                        patchNBACourtContainerDOM(wrap, m, frameNowMs, framePerfMs);
                         animatedAny = true;
                     }
                 });
@@ -28081,9 +28091,11 @@
         const fbChoreoCache = new Map();
         const liveVisualElapsedAnchorMap = new Map(); // matchId -> { perfBase, elapsedBase, lastPerf, lastElapsed }
 
-        function getSmoothLiveElapsedMs(match, startMs, nowMs, durationMs, fallbackRatio = 0) {
+        function getSmoothLiveElapsedMs(match, startMs, nowMs, durationMs, fallbackRatio = 0, perfNowOverride = null) {
             if (!match) return 0;
-            const perfNow = typeof performance !== "undefined" ? performance.now() : nowMs;
+            const perfNow = Number.isFinite(perfNowOverride)
+                ? perfNowOverride
+                : (typeof performance !== "undefined" ? performance.now() : nowMs);
             const rawElapsed = sportClamp(
                 getLiveMatchElapsedMs(match, startMs, nowMs, durationMs, fallbackRatio),
                 0,
@@ -28098,7 +28110,10 @@
                 liveVisualElapsedAnchorMap.set(match.id, anc);
                 return serverTarget;
             }
-            const dtMs = Math.max(0, perfNow - anc.lastPerf);
+            if (perfNow <= anc.lastPerf) {
+                return anc.lastElapsed;
+            }
+            const dtMs = perfNow - anc.lastPerf;
             anc.lastPerf = perfNow;
             // Jeśli przeglądarka długo była w tle lub zegar drastycznie przeskoczył, zsynchronizuj od razu
             if (dtMs > 1800 || Math.abs(serverTarget - anc.lastElapsed) > 5500) {
@@ -28107,7 +28122,7 @@
                 anc.lastElapsed = serverTarget;
                 return serverTarget;
             }
-            // Monotoniczny postęp w oparciu o performance.now() z delikatną korektą dryfu (zero cofania i zero skoków!)
+            // Monotoniczny postęp w oparciu o vsync-locked performance.now() z delikatną korektą dryfu (zero cofania i zero skoków!)
             let predicted = anc.lastElapsed + dtMs;
             const drift = serverTarget - predicted;
             const maxSlew = dtMs * 0.08;
@@ -28250,8 +28265,54 @@
             };
         }
 
-        function evalWaypointTimeline(kfs, u, ballDribblePhase = 0) {
+        function tvEvalMonotoneHermiteScalar(ts, ys, idx, u, rawT) {
+            const n = ts.length;
+            const h = Math.max(0.0001, ts[idx + 1] - ts[idx]);
+            const dIdx = (ys[idx + 1] - ys[idx]) / h;
+            if (n < 3) return tvLerp(ys[idx], ys[idx + 1], tvSmoothstep(rawT));
+            const slopeAt = (k) => {
+                if (k <= 0) {
+                    const h0 = Math.max(0.0001, ts[1] - ts[0]);
+                    const d0 = (ys[1] - ys[0]) / h0;
+                    const h1 = Math.max(0.0001, ts[2] - ts[1]);
+                    const d1 = (ys[2] - ys[1]) / h1;
+                    if (d0 * d1 <= 0) return 0;
+                    const s = ((2 * h0 + h1) * d0 - h0 * d1) / (h0 + h1);
+                    return (s * d0 <= 0) ? 0 : (Math.abs(s) > 2.2 * Math.abs(d0) ? 2.2 * d0 : s);
+                }
+                if (k >= n - 1) {
+                    const hm = Math.max(0.0001, ts[n - 1] - ts[n - 2]);
+                    const dm = (ys[n - 1] - ys[n - 2]) / hm;
+                    const hp = Math.max(0.0001, ts[n - 2] - ts[n - 3]);
+                    const dp = (ys[n - 2] - ys[n - 3]) / hp;
+                    if (dm * dp <= 0) return 0;
+                    const s = ((2 * hm + hp) * dm - hm * dp) / (hm + hp);
+                    return (s * dm <= 0) ? 0 : (Math.abs(s) > 2.2 * Math.abs(dm) ? 2.2 * dm : s);
+                }
+                const hl = Math.max(0.0001, ts[k] - ts[k - 1]);
+                const hr = Math.max(0.0001, ts[k + 1] - ts[k]);
+                const dl = (ys[k] - ys[k - 1]) / hl;
+                const dr = (ys[k + 1] - ys[k]) / hr;
+                if (dl * dr <= 0) return 0;
+                // Ważona średnia harmoniczna (Fritsch-Carlson) — ciągłość C¹ bez przestrzelenia!
+                const w1 = 2 * hr + hl;
+                const w2 = hr + 2 * hl;
+                return (w1 + w2) / (w1 / dl + w2 / dr);
+            };
+            const m0 = slopeAt(idx);
+            const m1 = slopeAt(idx + 1);
+            const t2 = rawT * rawT;
+            const t3 = t2 * rawT;
+            const h00 = 2 * t3 - 3 * t2 + 1;
+            const h10 = t3 - 2 * t2 + rawT;
+            const h01 = -2 * t3 + 3 * t2;
+            const h11 = t3 - t2;
+            return h00 * ys[idx] + h10 * h * m0 + h01 * ys[idx + 1] + h11 * h * m1;
+        }
+
+        function evalWaypointTimeline(kfs, u, ballDribblePhase = 0, opts = null) {
             if (!kfs || !kfs.length) return null;
+            const continuous = !!(opts && opts.continuous);
             if (u <= kfs[0].t) {
                 const kf0 = kfs[0];
                 return {
@@ -28291,23 +28352,75 @@
 
             const cAtt = k1.carrier >= 0 && k1.carrier < k0.att.length ? k1.carrier : -1;
             const cDef = k1.carrier >= k0.att.length ? (k1.carrier - k0.att.length) : -1;
-            const att = tvCurveTeamPts(k0.att, k1.att, rawT, pEase, idx + ballDribblePhase, cAtt);
-            const def = tvCurveTeamPts(k0.def, k1.def, rawT, pEase, idx + 3 + ballDribblePhase, cDef);
+
+            let att, def;
+            if (continuous && kfs.length >= 2) {
+                const ts = kfs.map(k => k.t);
+                const attCount = k0.att.length;
+                const defCount = k0.def.length;
+                const livingAmp = opts?.disableLivingDrift ? 0 : 2.6;
+                const phaseBase = ballDribblePhase * 1.37;
+                const evalTeamSpline = (isAttTeam, count, skipIdx) => {
+                    const out = [];
+                    for (let i = 0; i < count; i++) {
+                        const xs = kfs.map(k => (isAttTeam ? k.att[i][0] : k.def[i][0]));
+                        const ys = kfs.map(k => (isAttTeam ? k.att[i][1] : k.def[i][1]));
+                        let x = tvEvalMonotoneHermiteScalar(ts, xs, idx, u, rawT);
+                        let y = tvEvalMonotoneHermiteScalar(ts, ys, idx, u, rawT);
+                        // Ciągły, subtelny ruch zawodników bez piłki (nigdy nie zamarzają jak posągi podczas podania/rzutu)
+                        if (livingAmp > 0 && i !== skipIdx && u > 0.02 && u < 0.96) {
+                            const fade = tvSmoothstep(u / 0.08) * tvSmoothstep((0.98 - u) / 0.10);
+                            const ph = phaseBase + i * 1.9 + (isAttTeam ? 0 : 3.1);
+                            x += Math.sin(u * Math.PI * 3.0 + ph) * livingAmp * fade;
+                            y += Math.cos(u * Math.PI * 2.4 + ph * 0.85) * (livingAmp * 0.82) * fade;
+                        }
+                        out.push([x, y]);
+                    }
+                    return out;
+                };
+                att = evalTeamSpline(true, attCount, cAtt);
+                def = evalTeamSpline(false, defCount, cDef);
+            } else {
+                att = tvCurveTeamPts(k0.att, k1.att, rawT, pEase, idx + ballDribblePhase, cAtt);
+                def = tvCurveTeamPts(k0.def, k1.def, rawT, pEase, idx + 3 + ballDribblePhase, cDef);
+            }
+
             let bx = tvLerp(k0.bx, k1.bx, bEase);
             let by = tvLerp(k0.by, k1.by, bEase);
+
+            if (continuous && !k1.trailKind) {
+                // Jeśli piłka jest prowadzona przez zawodnika, klej ją płynnie do jego aktualnej krzywej splajnu!
+                const k0c = k0.carrier ?? -1;
+                const k1c = k1.carrier ?? -1;
+                const getPt = (c) => (c >= 0 && c < att.length) ? att[c] : (c >= att.length && (c - att.length) < def.length) ? def[c - att.length] : null;
+                if (k0c >= 0 && k0c === k1c) {
+                    const cp = getPt(k0c);
+                    if (cp) { bx = cp[0]; by = cp[1]; }
+                } else if (k0c >= 0 && k1c >= 0) {
+                    const p0 = getPt(k0c), p1 = getPt(k1c);
+                    if (p0 && p1) {
+                        bx = tvLerp(p0[0], p1[0], bEase);
+                        by = tvLerp(p0[1], p1[1], bEase);
+                    }
+                }
+            }
 
             if (k1.curveY) by += Math.sin(rawT * Math.PI) * k1.curveY;
             if (k1.curveX) bx += Math.sin(rawT * Math.PI) * k1.curveX;
 
             if (k1.dribbleAmp && ballDribblePhase >= 0) {
-                const amp = Math.min(3.0, k1.dribbleAmp);
+                const amp = Math.min(3.2, k1.dribbleAmp);
                 const env = Math.sin(rawT * Math.PI);
-                bx += Math.sin(rawT * Math.PI * 2.2 + ballDribblePhase) * amp * env;
-                by += Math.cos(rawT * Math.PI * 2.2 + ballDribblePhase) * (amp * 0.6) * env;
+                const dArg = continuous ? (u * Math.PI * 10.0 + ballDribblePhase) : (rawT * Math.PI * 2.2 + ballDribblePhase);
+                bx += Math.sin(dArg) * amp * env;
+                by += Math.cos(dArg) * (amp * 0.6) * env;
             }
 
             const arcZ = k1.arcZ ? 4 * k1.arcZ * rawT * (1 - rawT) : 0;
-            const bz = Math.max(0, tvLerp(k0.bz || 0, k1.bz || 0, bEase) + arcZ);
+            const dribbleBounceZ = (continuous && !k1.trailKind && k1.dribbleAmp)
+                ? Math.abs(Math.sin(u * Math.PI * 10.0 + ballDribblePhase)) * 0.10 * Math.sin(rawT * Math.PI)
+                : 0;
+            const bz = Math.max(0, tvLerp(k0.bz || 0, k1.bz || 0, bEase) + arcZ + dribbleBounceZ);
 
             const showTrail = !!k1.trailKind;
             const trailFromX = k0.bx;
@@ -28347,8 +28460,10 @@
             };
         }
 
-        function smoothDampContainerFrame(cacheMap, wrapEl, target, nowMs, kind) {
-            const perfNow = typeof performance !== "undefined" ? performance.now() : nowMs;
+        function smoothDampContainerFrame(cacheMap, wrapEl, target, nowMs, kind, perfNowOverride = null) {
+            const perfNow = Number.isFinite(perfNowOverride)
+                ? perfNowOverride
+                : (typeof performance !== "undefined" ? performance.now() : nowMs);
             let st = cacheMap.get(wrapEl);
             const curHalf = !!target.secondHalf;
             const curMatchId = String(target.matchId || "");
@@ -28358,7 +28473,7 @@
 
             // Zamroź bieżące pozycje podczas opadania kurtyny przejściowej (zero teleports przed zakryciem sceny!)
             if (target.freezePose && st && !st.wasEmpty && !isMatchSwitch) {
-                st.lastPerfNow = perfNow;
+                st.lastPerfNow = Math.max(st.lastPerfNow, perfNow);
                 return {
                     ...target,
                     h: st.h,
@@ -28403,34 +28518,40 @@
             st.lastStatus = target.status;
             st.lastHalf = curHalf;
 
-            // Ciągła interpolacja pozycji + wektorów prędkości (krytycznie tłumiony ruch bez zamrażania i bez rwania)
+            // Dokładne rozwiązanie analityczne tłumika krytycznego (zero oscylacji i zero niestabilności Eulera przy dt -> 0.05s!)
             const paceMul = Number.isFinite(target.paceMul) ? sportClamp(target.paceMul, 0.65, 1.35) : 1.0;
-            const stiffnessP = 110 * paceMul;
-            const dampingP = 2 * Math.sqrt(stiffnessP) * 0.96;
-            const maxPVel = 430;
-            const maxPStep = 760 * dt;
+            const omegaP = (kind === "nba" ? 13.5 : 10.8) * Math.sqrt(paceMul);
+            const expP = Math.exp(-omegaP * dt);
+            const maxPVel = kind === "nba" ? 680 : 440;
             const springDampPt = (pos, vel, tx, ty) => {
                 if (!pos || !vel) return;
                 if (tx < -50 || pos[0] < -50) { pos[0] = tx; pos[1] = ty; vel[0] = 0; vel[1] = 0; return; }
-                const ax = (tx - pos[0]) * stiffnessP - vel[0] * dampingP;
-                const ay = (ty - pos[1]) * stiffnessP - vel[1] * dampingP;
-                vel[0] += ax * dt;
-                vel[1] += ay * dt;
-                const vMag = Math.hypot(vel[0], vel[1]);
+                const dx0 = pos[0] - tx;
+                const dy0 = pos[1] - ty;
+                const t1x = (vel[0] + omegaP * dx0) * dt;
+                const t1y = (vel[1] + omegaP * dy0) * dt;
+                let nvx = (vel[0] - omegaP * t1x) * expP;
+                let nvy = (vel[1] - omegaP * t1y) * expP;
+                let nx = tx + (dx0 + t1x) * expP;
+                let ny = ty + (dy0 + t1y) * expP;
+                const vMag = Math.hypot(nvx, nvy);
                 if (vMag > maxPVel) {
                     const s = maxPVel / vMag;
-                    vel[0] *= s; vel[1] *= s;
+                    nvx *= s; nvy *= s;
                 }
-                const stepX = vel[0] * dt, stepY = vel[1] * dt;
+                const maxStep = maxPVel * dt;
+                const stepX = nx - pos[0], stepY = ny - pos[1];
                 const sMag = Math.hypot(stepX, stepY);
-                if (sMag > maxPStep && sMag > 0.0001) {
-                    const sc = maxPStep / sMag;
+                if (sMag > maxStep && sMag > 0.0001) {
+                    const sc = maxStep / sMag;
                     pos[0] += stepX * sc;
                     pos[1] += stepY * sc;
                 } else {
-                    pos[0] += stepX;
-                    pos[1] += stepY;
+                    pos[0] = nx;
+                    pos[1] = ny;
                 }
+                vel[0] = nvx;
+                vel[1] = nvy;
             };
 
             if (!Array.isArray(st.hVel) || st.hVel.length !== target.h.length) st.hVel = target.h.map(() => [0, 0]);
@@ -28442,8 +28563,9 @@
                 springDampPt(st.a[i], st.aVel[i], target.a[i][0], target.a[i][1]);
             }
 
-            const bAlpha = target.fastBall ? (1 - Math.exp(-dt * 26.0)) : (1 - Math.exp(-dt * 20.0));
-            const maxBStep = 1320 * dt;
+            const bAlpha = target.fastBall ? (1 - Math.exp(-dt * 28.0)) : (1 - Math.exp(-dt * 22.0));
+            const bzAlpha = 1 - Math.exp(-dt * 24.0);
+            const maxBStep = 1380 * dt;
             if (target.ball) {
                 const isFlyKind = !!(target.ball.kind && ["PASS", "GOAL", "SAVE", "POST", "SHOT_MAKE", "SHOT_3_MAKE", "SHOT_2_MAKE", "FT_MAKE", "MISS", "REBOUND", "TURNOVER"].includes(target.ball.kind));
                 const flyProg = target.ball.progress ?? 1;
@@ -28469,7 +28591,7 @@
                 dampPointToward(bPt, goalX, goalY, bAlpha, maxBStep);
                 st.bx = bPt[0];
                 st.by = bPt[1];
-                st.bz = tvLerp(st.bz, target.ball.z || 0, Math.min(1, bAlpha * 1.12));
+                st.bz = tvLerp(st.bz, target.ball.z || 0, bzAlpha);
             }
 
             const dampedResult = {
@@ -28563,8 +28685,8 @@
                 s1[4] = [sx(660), elbowY];
                 const d1 = shiftDefHelp(setDef, s1[rIdx][0], s1[rIdx][1], s1);
                 const s2 = s1.map(p => [...p]);
-                s2[3] = [sx(802), oppWingY];
-                s2[oppIdx] = [sx(650), oppIdx === 1 ? 74 : 396];
+                s2[3] = [sx(806), wingY + (wingY < 235 ? 6 : -6)];
+                s2[oppIdx] = [sx(686), oppIdx === 1 ? 66 : 404];
                 const d2 = shiftDefHelp(setDef, s2[3][0], s2[3][1], s2);
                 kfs = [
                     { t: 0.0, att: setOff, def: setDef, bx: setOff[0][0], by: setOff[0][1], bz: 0, carrier: 0, phaseText: `${clutchNote}🔁 Atak pozycyjny — czytanie rotacji obrony` },
@@ -28658,7 +28780,7 @@
                     const p2Def = shiftDefHelp(setDef, p2Off[0][0], p2Off[0][1], p2Off);
                     const p3Off = p2Off.map(p => [...p]);
                     p3Off[2] = [sx(642), oppWingY];
-                    p3Off[3] = [sx(816), oppWingY + (oppWingY < 235 ? 4 : -4)];
+                    p3Off[3] = [sx(814), wingY + (wingY < 235 ? 4 : -4)];
                     const p3Def = shiftDefHelp(setDef, p3Off[2][0], p3Off[2][1], p3Off);
                     kfs = [
                         { t: 0.0, att: startOff, def: startDef, bx: startOff[0][0], by: startOff[0][1], bz: 0, carrier: 0, phaseText: `${clutchNote}🏀 Rozpoczęcie ataku z obwodu` },
@@ -28673,7 +28795,7 @@
                 } else if (v === 1) {
                     const shIdx = 2;
                     const clearOff = setOff.map(p => [...p]);
-                    clearOff[1] = [sx(798), 46]; clearOff[3] = [sx(798), 424]; clearOff[4] = [sx(745), 145];
+                    clearOff[1] = [sx(798), 48]; clearOff[3] = [sx(802), wingY]; clearOff[4] = [sx(745), 145];
                     const isoOff = clearOff.map(p => [...p]);
                     isoOff[shIdx] = [sx(658), oppWingY - topSide * 24];
                     const isoDef = shiftDefHelp(setDef, isoOff[shIdx][0], isoOff[shIdx][1], isoOff);
@@ -28695,7 +28817,7 @@
                     ];
                 } else if (v === 2) {
                     const s1 = setOff.map(p => [...p]);
-                    s1[4] = [sx(650), elbowY]; s1[3] = [sx(730), oppElbowY]; s1[1] = [sx(786), oppWingY];
+                    s1[4] = [sx(650), elbowY]; s1[3] = [sx(730), oppElbowY]; s1[1] = [sx(776), wingY];
                     const d1 = shiftDefHelp(setDef, s1[4][0], s1[4][1], s1);
                     const s2 = s1.map(p => [...p]);
                     s2[1] = [sx(622), wingY];
@@ -28914,7 +29036,7 @@
 
         function checkNBASeamContinuity(match, prevEv, nextEv, evIdx) {
             if (!prevEv || evIdx <= 0) return { needsCut: false, pLast: null, prevCarrier: 0 };
-            const seamKey = `${match.id}|${evIdx}|${prevEv.period}|${prevEv.actionKind || ""}|${prevEv.isLastFt ? 1 : 0}|${prevEv.isOffReb ? 1 : 0}|${prevEv.team || ""}|${nextEv.period}|${nextEv.actionKind || ""}|${nextEv.team || ""}`;
+            const seamKey = `${match.id}|v3|${evIdx}|${prevEv.period}|${prevEv.actionKind || ""}|${prevEv.isLastFt ? 1 : 0}|${prevEv.isOffReb ? 1 : 0}|${prevEv.team || ""}|${nextEv.period}|${nextEv.actionKind || ""}|${nextEv.team || ""}`;
             const cachedSeam = nbaSeamCache.get(seamKey);
             if (cachedSeam) return cachedSeam;
             const saveSeam = (res) => {
@@ -28922,33 +29044,12 @@
                 nbaSeamCache.set(seamKey, res);
                 return res;
             };
+            // Kurtyna przejściowa przy zmianie kwarty / połowy (zmiana koszy).
             if (prevEv.period !== nextEv.period || (prevEv.period <= 2 && nextEv.period > 2)) {
                 return saveSeam({ needsCut: true, label: `🏀 Aurum TV · Q${nextEv.period}` });
             }
-            if (nextEv.actionKind === "FT_MAKE" || nextEv.actionKind === "FT_MISS") {
-                if (prevEv.actionKind === "FT_MAKE" || prevEv.actionKind === "FT_MISS") {
-                    if (!prevEv.isLastFt && prevEv.team === nextEv.team) {
-                        return saveSeam({ needsCut: false, pLast: null, prevCarrier: 1 });
-                    }
-                }
-                return saveSeam({ needsCut: true, label: `⚖️ RZUTY WOLNE · ${getNBATeamShort(nextEv.team === "HOME" ? match.homeTeam : match.awayTeam)}` });
-            }
-            if ((prevEv.actionKind === "FT_MAKE" || prevEv.actionKind === "FT_MISS") && prevEv.isLastFt) {
-                if (prevEv.actionKind === "FT_MISS" && prevEv.isOffReb && nextEv.team === prevEv.team) {
-                    return saveSeam({ needsCut: false, pLast: null, prevCarrier: 4 });
-                }
-                return saveSeam({ needsCut: true, label: `🏀 WZNOWIENIE GRY` });
-            }
-            const isPrevScore = ["SHOT_3_MAKE", "SHOT_2_MAKE", "FT_MAKE"].includes(prevEv.actionKind);
-            const endInfo = getNBAEventEndInfo(prevEv);
-            const nextTeamNm = getNBATeamShort(nextEv.team === "HOME" ? match.homeTeam : match.awayTeam);
-            if (isPrevScore) {
-                return saveSeam({ needsCut: true, label: `🏀 Aurum TV · ${nextTeamNm}` });
-            }
-            if (endInfo.endTeam !== nextEv.team) {
-                return saveSeam({ needsCut: true, label: `🏀 Aurum TV · ${nextTeamNm}` });
-            }
-
+            const isPrevFt = prevEv.actionKind === "FT_MAKE" || prevEv.actionKind === "FT_MISS";
+            const isNextFt = nextEv.actionKind === "FT_MAKE" || nextEv.actionKind === "FT_MISS";
             const prevHoopSide = prevEv.court?.hoopSide || (prevEv.period <= 2 ? (prevEv.team === "HOME" ? "RIGHT" : "LEFT") : (prevEv.team === "HOME" ? "LEFT" : "RIGHT"));
             const prevBuilt = getCachedNBAChoreoKeyframes(match, prevEv, evIdx - 1, prevHoopSide);
             const pLast = prevBuilt.kfs[prevBuilt.kfs.length - 1];
@@ -28956,9 +29057,30 @@
             const curBuilt = getCachedNBAChoreoKeyframes(match, nextEv, evIdx, hoopSide);
             const kNextTarget = curBuilt.kfs[Math.min(1, curBuilt.kfs.length - 1)];
 
-            if (!pLast || !kNextTarget) return saveSeam({ needsCut: true, label: `🏀 Aurum TV · ${nextTeamNm}` });
+            if (isNextFt) {
+                if (isPrevFt && !prevEv.isLastFt && prevEv.team === nextEv.team) {
+                    // Kolejny rzut wolny w tej samej wizycie: płynne oddanie piłki od obręczy/sędziego do strzelca!
+                    return saveSeam({
+                        needsCut: false,
+                        pLast,
+                        prevCarrier: -1,
+                        isPostScore: prevEv.actionKind === "FT_MAKE",
+                        isConsecutiveFt: true,
+                        maxDisp: 0
+                    });
+                }
+                // Pierwszy rzut wolny po faulu (martwa piłka): krótkie cięcie TV zamiast sprintu przez cały parkiet
+                const ftTeamNm = getNBATeamShort(nextEv.team === "HOME" ? match.homeTeam : match.awayTeam);
+                return saveSeam({ needsCut: true, label: `⚖️ RZUTY WOLNE · ${ftTeamNm}` });
+            }
+            if (isPrevFt && prevEv.isLastFt && prevEv.actionKind === "FT_MISS" && prevEv.isOffReb && nextEv.team === prevEv.team) {
+                return saveSeam({ needsCut: false, pLast, prevCarrier: 4, isPostScore: false, maxDisp: 0 });
+            }
+            const isPrevScore = ["SHOT_3_MAKE", "SHOT_2_MAKE", "FT_MAKE"].includes(prevEv.actionKind);
+            const endInfo = getNBAEventEndInfo(prevEv);
 
-            // Sprawdź czy dystans z pozycji końca prevEv do klatki docelowej kfs[1] nie zmusza zawodników do nierealnego sprintu przez cały parkiet
+            if (!pLast || !kNextTarget) return saveSeam({ needsCut: false, pLast: null, prevCarrier: endInfo.endCarrierIdx, maxDisp: 0 });
+
             const prevHomeOff = prevEv.team === "HOME";
             const curHomeOff = nextEv.team === "HOME";
             const pAtt = (curHomeOff === prevHomeOff) ? pLast.att : pLast.def;
@@ -28967,10 +29089,14 @@
                 const d = Math.hypot(pAtt[i][0] - kNextTarget.att[i][0], pAtt[i][1] - kNextTarget.att[i][1]);
                 if (d > maxDisp) maxDisp = d;
             }
-            if (maxDisp > 220) {
-                return saveSeam({ needsCut: true, label: `🏀 Aurum TV · ${nextTeamNm}` });
-            }
-            return saveSeam({ needsCut: false, pLast, prevCarrier: endInfo.endCarrierIdx, maxDisp });
+            // Płynne przejście w biegu między kolejnymi posiadaniami (bez czarnej kurtyny i bez stop-klatek!)
+            return saveSeam({
+                needsCut: false,
+                pLast,
+                prevCarrier: isPrevScore ? -1 : endInfo.endCarrierIdx,
+                isPostScore: isPrevScore,
+                maxDisp
+            });
         }
 
         function buildNBAPossessionChoreo(match, prevEv, nextEv, evIdx, isHomeOff, hoopSide, u, seamlessInfo = null) {
@@ -28982,22 +29108,43 @@
                 const prevHomeOff = prevEv.team === "HOME";
                 const prevEndH = prevHomeOff ? pLast.att : pLast.def;
                 const prevEndA = prevHomeOff ? pLast.def : pLast.att;
+                const nextK0 = kfs[0];
+                const nextK1 = kfs[1];
+                const startCarrier = typeof seamlessInfo.prevCarrier === "number" ? seamlessInfo.prevCarrier : nextK0.carrier;
                 kfs = kfs.slice();
                 kfs[0] = {
-                    ...kfs[0],
+                    ...nextK0,
                     att: (isHomeOff ? prevEndH : prevEndA),
                     def: (isHomeOff ? prevEndA : prevEndH),
                     bx: pLast.bx,
                     by: pLast.by,
                     bz: pLast.bz || 0,
-                    carrier: typeof seamlessInfo.prevCarrier === "number" ? seamlessInfo.prevCarrier : kfs[0].carrier
+                    carrier: startCarrier
                 };
-                if (typeof seamlessInfo.prevCarrier === "number" && kfs[1].carrier !== kfs[0].carrier && !kfs[1].trailKind && Math.hypot(kfs[1].bx - kfs[0].bx, kfs[1].by - kfs[0].by) > 18) {
-                    kfs[1] = { ...kfs[1], trailKind: "PASS" };
+                // Przy długim powrocie/kontrze rozciągnij pierwszy segment, aby zawodnicy płynnie przebiegli parkiet zamiast biec pod limitem prędkości
+                if ((seamlessInfo.maxDisp || 0) > 260 && kfs.length >= 3 && nextK1.t < 0.50 && nextK1.t > 0.01) {
+                    const lastBeforeShot = kfs.length >= 4 ? kfs[kfs.length - 2].t : 0.94;
+                    const anchorEnd = Math.min(0.96, Math.max(0.76, lastBeforeShot));
+                    const dispT1 = (seamlessInfo.maxDisp || 0) > 360 ? 0.48 : 0.36;
+                    const targetT1 = Math.min(anchorEnd - 0.22, Math.max(nextK1.t, dispT1));
+                    const oldT1 = nextK1.t;
+                    if (targetT1 > oldT1 && anchorEnd > targetT1 + 0.18) {
+                        for (let i = 1; i < kfs.length - 1; i++) {
+                            if (kfs[i].t <= anchorEnd) {
+                                const frac = (kfs[i].t - oldT1) / Math.max(0.0001, anchorEnd - oldT1);
+                                kfs[i] = { ...kfs[i], t: targetT1 + frac * (anchorEnd - targetT1) };
+                            }
+                        }
+                    }
+                }
+                if ((seamlessInfo.isConsecutiveFt || seamlessInfo.isPostScore || startCarrier !== kfs[1].carrier) && !kfs[1].trailKind && Math.hypot(kfs[1].bx - kfs[0].bx, kfs[1].by - kfs[0].by) > 18) {
+                    kfs[1] = { ...kfs[1], trailKind: "PASS", ballEase: "fast", arcZ: kfs[1].arcZ || 0.24 };
                 }
             }
 
-            const f = evalWaypointTimeline(kfs, u, evIdx);
+            const isFtPlay = nextEv?.actionKind === "FT_MAKE" || nextEv?.actionKind === "FT_MISS";
+            const clampedU = sportClamp(u, 0, 1);
+            const f = evalWaypointTimeline(kfs, clampedU, evIdx, { continuous: true, disableLivingDrift: isFtPlay && clampedU > 0.35 });
             const isScoreWindow = !!f.isScoreFlash;
             const baseZone = f.phaseText || "Akcja NBA";
             const finalZone = nextEv?.isClutch && !baseZone.includes("CLUTCH") ? `🔥 CLUTCH · ${baseZone}` : baseZone;
@@ -29022,7 +29169,7 @@
             };
         }
 
-        function buildNBACourtLiveFrame(match, nowMs = getServerNowMs()) {
+        function buildNBACourtLiveFrame(match, nowMs = getServerNowMs(), perfNowOverride = null) {
             const matchId = match?.id ? String(match.id) : "";
             if (!match || match.status === "SCHEDULED") {
                 return {
@@ -29052,7 +29199,7 @@
             }
 
             const startMs = new Date(match.startTime).getTime();
-            const elapsed = getSmoothLiveElapsedMs(match, startMs, nowMs, plan.durationMs, Number(live.gameProgress || 0));
+            const elapsed = getSmoothLiveElapsedMs(match, startMs, nowMs, plan.durationMs, Number(live.gameProgress || 0), perfNowOverride);
             const events = plan.events;
             const clk = computeNBAGameClock(plan, elapsed);
             const quarter = clk.quarter;
@@ -29081,20 +29228,23 @@
             const prevEv = nextIdx > 0 ? events[nextIdx - 1] : null;
             const isSameQuarterPrev = prevEv && prevEv.period === quarter;
             const tStart = isSameQuarterPrev ? prevEv.at : clk.qStartMs;
-            const tEnd = Math.max(tStart + 450, nextEv.at);
+            // Dla ostatniej akcji w kwarcie tEnd jest stałe aż do syreny — zero cofania u wstecz!
+            const tEnd = (nextIdx === qLastIdx)
+                ? Math.max(tStart + 450, nextEv.at, clk.qStartMs + clk.qSpanMs)
+                : Math.max(tStart + 450, nextEv.at);
             const u = sportClamp((elapsed - tStart) / (tEnd - tStart), 0, 1);
 
             const side = nextEv.team || "HOME";
             const hoopSide = nextEv.court?.hoopSide || (quarter <= 2 ? (side === "HOME" ? "RIGHT" : "LEFT") : (side === "HOME" ? "LEFT" : "RIGHT"));
             const seam = checkNBASeamContinuity(match, prevEv, nextEv, nextIdx);
             const isSet = nextEv.actionKind === "ADVANCE" || nextEv.actionKind === "PASS";
-            const paceMul = nextEv.isClutch ? 1.0 : isSet ? 0.86 : 0.94;
+            const paceMul = nextEv.isClutch ? 1.05 : isSet ? 0.94 : 1.0;
             const shotClock = nextEv.isClutch
                 ? Math.max(1, Math.min(24, Math.ceil(14 * (1 - u * 0.90))))
                 : Math.max(1, Math.min(24, Math.ceil(24 * (1 - u * 0.85))));
 
             if (seam.needsCut) {
-                const cutFrac = sportClamp(400 / Math.max(1200, tEnd - tStart), 0.08, 0.16);
+                const cutFrac = sportClamp(340 / Math.max(1200, tEnd - tStart), 0.06, 0.14);
                 const snapKey = `nba:${nextIdx}:q${quarter}`;
                 if (u < cutFrac) {
                     const cutT = u / cutFrac;
@@ -29105,10 +29255,12 @@
                         const prevPose = buildNBAPossessionChoreo(match, nextIdx > 1 ? events[nextIdx - 2] : null, prevEv, nextIdx - 1, prevSide === "HOME", prevHoop, 1.0, null);
                         return { ...prevPose, empty: false, matchId, status: match.status, quarter, clock: clockStr, shotClock, paceMul, ...tr };
                     }
-                    const startPose = buildNBAPossessionChoreo(match, prevEv, nextEv, nextIdx, side === "HOME", hoopSide, 0.0, seam);
+                    // Nie zamrażaj pozycji podczas odsłaniania kurtyny — płynnie rozwijaj u od momentu snap!
+                    const outProg = sportClamp((cutT - 0.42) / 0.58, 0, 1) * (cutFrac * 0.55);
+                    const startPose = buildNBAPossessionChoreo(match, prevEv, nextEv, nextIdx, side === "HOME", hoopSide, outProg, seam);
                     return { ...startPose, empty: false, matchId, status: match.status, quarter, clock: clockStr, shotClock, paceMul, ...tr };
                 }
-                const uPlay = (u - cutFrac) / (1 - cutFrac);
+                const uPlay = (cutFrac * 0.55) + ((u - cutFrac) / (1 - cutFrac)) * (1 - cutFrac * 0.55);
                 const frame = buildNBAPossessionChoreo(match, prevEv, nextEv, nextIdx, side === "HOME", hoopSide, uPlay, seam);
                 return { ...frame, empty: false, matchId, status: match.status, quarter, clock: clockStr, shotClock, paceMul, cutSnapKey: snapKey, transition: null };
             }
@@ -29239,8 +29391,8 @@
                         <circle class="nba-carrier-ring" data-nba-carrier-ring="1" cx="0" cy="0" r="23" fill="none" stroke="#f8fafc" stroke-width="2" stroke-dasharray="5 3" opacity="0.72" style="display:none;"/>
                         ${drawGroup("h", ptsH, hShort, "#eab308")}
                         ${drawGroup("a", ptsA, aShort, "#2563eb")}
-                        <ellipse class="nba-ball-shadow" data-nba-ball-shadow="1" cx="${bx.toFixed(1)}" cy="${(by + 6 + bz * 14).toFixed(1)}" rx="${(9 * (1 - bz * 0.25)).toFixed(1)}" ry="${(4.5 * (1 - bz * 0.25)).toFixed(1)}" fill="rgba(0,0,0,0.42)" style="${isPre ? "display:none;" : ""}"/>
-                        <g class="court-ball-g" data-nba-ball="1" transform="translate(${bx.toFixed(1)},${(by - bz * 18).toFixed(1)}) scale(${bScale})" style="${isPre ? "display:none;" : ""}">
+                        <ellipse class="nba-ball-shadow" data-nba-ball-shadow="1" cx="0" cy="0" rx="9" ry="4.5" transform="translate(${bx.toFixed(2)},${(by + 6 + bz * 14).toFixed(2)}) scale(${(1 - bz * 0.25).toFixed(3)})" fill="rgba(0,0,0,0.42)" style="${isPre ? "display:none;" : ""}"/>
+                        <g class="court-ball-g" data-nba-ball="1" transform="translate(${bx.toFixed(2)},${(by - bz * 18).toFixed(2)}) scale(${bScale})" style="${isPre ? "display:none;" : ""}">
                             <circle class="court-ball" cx="0" cy="0" r="10.5" fill="#f97316" stroke="#ffffff" stroke-width="2"/>
                             <path d="M-9 0h18 M0 -9v18 M-6 -6q12 6 0 12" fill="none" stroke="#7c2d12" stroke-width="1.4"/>
                         </g>
@@ -29276,10 +29428,12 @@
             return dom;
         }
 
-        function patchNBACourtContainerDOM(wrapEl, match) {
+        function patchNBACourtContainerDOM(wrapEl, match, nowOverride = null, perfNowOverride = null) {
             if (!wrapEl || !match) return false;
-            const now = getServerNowMs();
-            const rawFrame = buildNBACourtLiveFrame(match, now);
+            const wrapMatchId = wrapEl.getAttribute("data-match-id");
+            if (wrapMatchId && String(wrapMatchId) !== String(match.id)) return false;
+            const now = Number.isFinite(nowOverride) ? nowOverride : getServerNowMs();
+            const rawFrame = buildNBACourtLiveFrame(match, now, perfNowOverride);
             const dom = getNBADomRefs(wrapEl);
 
             if (rawFrame.empty) {
@@ -29300,7 +29454,7 @@
                 return true;
             }
 
-            const frame = smoothDampContainerFrame(nbaSmoothStateMap, wrapEl, rawFrame, now, "nba");
+            const frame = smoothDampContainerFrame(nbaSmoothStateMap, wrapEl, rawFrame, now, "nba", perfNowOverride);
             wrapEl.classList.toggle("is-score", !!frame.isScoreFlash);
 
             const possTeam = frame.possession === "AWAY" ? match.awayTeam : match.homeTeam;
@@ -29312,7 +29466,7 @@
             }
             if (dom.zoneEl) {
                 const zTxt = frame.zone || "Gra pozycyjna";
-                if (dom.zoneEl.textContent !== zTxt) dom.zoneEl.textContent = zTxt;
+                if (dom.zoneEl.textContent !== zTxt) { dom.zoneEl.textContent = zTxt; dom.zoneEl.title = zTxt; }
                 const zCls = `badge ${frame.isScoreFlash ? "badge-green" : ""}`;
                 if (dom.zoneEl.className !== zCls) dom.zoneEl.className = zCls;
             }
@@ -29322,7 +29476,7 @@
                 const g = dom.pH[i];
                 if (g) {
                     if (g.style.display === "none") g.style.display = "";
-                    g.setAttribute("transform", `translate(${hPts[i][0].toFixed(1)},${hPts[i][1].toFixed(1)})`);
+                    g.setAttribute("transform", `translate(${hPts[i][0].toFixed(2)},${hPts[i][1].toFixed(2)})`);
                 }
             }
             const aPts = frame.a || [];
@@ -29330,7 +29484,7 @@
                 const g = dom.pA[i];
                 if (g) {
                     if (g.style.display === "none") g.style.display = "";
-                    g.setAttribute("transform", `translate(${aPts[i][0].toFixed(1)},${aPts[i][1].toFixed(1)})`);
+                    g.setAttribute("transform", `translate(${aPts[i][0].toFixed(2)},${aPts[i][1].toFixed(2)})`);
                 }
             }
 
@@ -29339,7 +29493,7 @@
                 const cp = cArr && frame.carrierIdx >= 0 ? cArr[frame.carrierIdx] : null;
                 if (cp && match.status === "LIVE") {
                     if (dom.crEl.style.display === "none") dom.crEl.style.display = "";
-                    dom.crEl.setAttribute("transform", `translate(${cp[0].toFixed(1)},${cp[1].toFixed(1)})`);
+                    dom.crEl.setAttribute("transform", `translate(${cp[0].toFixed(2)},${cp[1].toFixed(2)})`);
                 } else if (dom.crEl.style.display !== "none") {
                     dom.crEl.style.display = "none";
                 }
@@ -29348,13 +29502,10 @@
             if (dom.ballG && frame.ball) {
                 const bx = frame.ball.x, by = frame.ball.y, bz = frame.ball.z || 0;
                 if (dom.ballG.style.display === "none") dom.ballG.style.display = "";
-                dom.ballG.setAttribute("transform", `translate(${bx.toFixed(1)},${(by - bz * 18).toFixed(1)}) scale(${(1 + bz * 0.36).toFixed(3)})`);
+                dom.ballG.setAttribute("transform", `translate(${bx.toFixed(2)},${(by - bz * 18).toFixed(2)}) scale(${(1 + bz * 0.36).toFixed(3)})`);
                 if (dom.shEl) {
                     if (dom.shEl.style.display === "none") dom.shEl.style.display = "";
-                    dom.shEl.setAttribute("cx", bx.toFixed(1));
-                    dom.shEl.setAttribute("cy", (by + 6 + bz * 14).toFixed(1));
-                    dom.shEl.setAttribute("rx", (9 * (1 - bz * 0.25)).toFixed(1));
-                    dom.shEl.setAttribute("ry", (4.5 * (1 - bz * 0.25)).toFixed(1));
+                    dom.shEl.setAttribute("transform", `translate(${bx.toFixed(2)},${(by + 6 + bz * 14).toFixed(2)}) scale(${(1 - bz * 0.25).toFixed(3)})`);
                 }
             }
             if (dom.overlay) {
@@ -30050,12 +30201,149 @@
             return { h, a, bx: cp[0], by: cp[1] };
         }
 
+        function computeCounterEscapeFactor(bx, by, lossX, lossY, losingPts, losingAttacksRight, passDist = 0, isSwitch = false) {
+            const ownDir = losingAttacksRight ? -1 : 1; // kierunek w stronę własnej bramki drużyny po stracie
+            const ballAdvance = (bx - lossX) * ownDir;
+            if (ballAdvance <= 42 && !isSwitch) return 0;
+            const ownGoalX = losingAttacksRight ? 50 : 850;
+            const ballGoalDist = Math.abs(bx - ownGoalX);
+            let defendersAhead = 0;
+            for (let i = 1; i < losingPts.length; i++) {
+                const p = losingPts[i];
+                if (!p || p[0] < -50) continue;
+                const dGoal = Math.abs(p[0] - ownGoalX);
+                if (dGoal + 8 < ballGoalDist && Math.abs(p[1] - by) < 145) defendersAhead++;
+            }
+            if (ballAdvance > 125) return sportClamp((ballAdvance - 85) / 80, 0.55, 1.0);
+            if (ballAdvance > 68 && defendersAhead <= 2) return sportClamp((ballAdvance - 52) / 70, 0.38, 1.0);
+            if (passDist > 155 && ballAdvance > 45 && defendersAhead <= 3) return sportClamp((ballAdvance - 30) / 85, 0.35, 0.85);
+            return 0;
+        }
+
+        function applyGegenpressShape(losingPts, winningPts, anchorPts, bx, by, losingAttacksRight, meta, pressW, winningCarrierIdx = -1) {
+            const w = sportClamp(pressW, 0, 1);
+            if (w <= 0.001 || !Array.isArray(losingPts) || !Array.isArray(anchorPts)) return;
+            const clampX = x => sportClamp(x, 54, 846);
+            const clampY = y => sportClamp(y, 44, 456);
+            const ownGoalX = losingAttacksRight ? 50 : 850;
+            const dirToGoal = losingAttacksRight ? -1 : 1;
+
+            // Docelowy kształt gegenpressingu budowany wokół realnych pozycji w chwili straty (ZERO ucieczki!)
+            const gPts = losingPts.map((p, i) => {
+                if (!p || p[0] < -50) return [p?.[0] ?? -200, p?.[1] ?? -200];
+                if (i === 0) return [p[0], p[1]];
+                const anc = anchorPts[i] || p;
+                if (anc[0] < -50) return [p[0], p[1]];
+                const dBall = Math.hypot(anc[0] - bx, anc[1] - by);
+                // Reszta drużyny trzyma wysokość i lekko zagęszcza stronę piłki (kompaktowy blok pressingowy)
+                const pullX = dBall > 140 ? sportClamp((bx - anc[0]) * 0.16, -34, 34) : 0;
+                const pullY = dBall > 110 ? sportClamp((by - anc[1]) * 0.16, -32, 32) : 0;
+                return [clampX(anc[0] + pullX), clampY(anc[1] + pullY)];
+            });
+
+            // 1. Aktywny doskok do piłki / odbiór (preferuje zawodnika, który przed chwilą stracił piłkę lub był adresatem podania)
+            let presserIdx = -1;
+            let bestScore = Infinity;
+            for (let i = 1; i < gPts.length; i++) {
+                if (gPts[i][0] < -50) continue;
+                const anc = anchorPts[i] || gPts[i];
+                const d = Math.hypot(anc[0] - bx, anc[1] - by);
+                const bias = (meta && i === meta.loserCarrier) ? -30 : (meta && i === meta.intendedTarget ? -20 : 0);
+                if (d + bias < bestScore) { bestScore = d + bias; presserIdx = i; }
+            }
+            if (presserIdx > 0) {
+                const gx = ownGoalX - bx;
+                const gy = 250 - by;
+                const gd = Math.max(1, Math.hypot(gx, gy));
+                const pressDist = 17;
+                const tgtX = clampX(bx + (gx / gd) * pressDist);
+                const tgtY = clampY(by + (gy / gd) * pressDist * 0.65);
+                const anc = anchorPts[presserIdx] || gPts[presserIdx];
+                const dxp = tgtX - anc[0], dyp = tgtY - anc[1];
+                const moveD = Math.hypot(dxp, dyp);
+                const maxStep = 120;
+                if (moveD > maxStep) {
+                    gPts[presserIdx][0] = clampX(anc[0] + (dxp / moveD) * maxStep);
+                    gPts[presserIdx][1] = clampY(anc[1] + (dyp / moveD) * maxStep);
+                } else {
+                    gPts[presserIdx][0] = tgtX;
+                    gPts[presserIdx][1] = tgtY;
+                }
+            }
+
+            // 2. Sąsiedzi: ścisłe krycie najbliższych rywali i zamykanie korytarzy podań
+            const usedDefs = new Set();
+            if (presserIdx > 0) usedDefs.add(presserIdx);
+            if (Array.isArray(winningPts)) {
+                const outlets = [];
+                for (let j = 1; j < winningPts.length; j++) {
+                    if (j === winningCarrierIdx || !winningPts[j] || winningPts[j][0] < -50) continue;
+                    const d = Math.hypot(winningPts[j][0] - bx, winningPts[j][1] - by);
+                    if (d < 270) outlets.push({ idx: j, d, pt: winningPts[j] });
+                }
+                outlets.sort((a, b) => a.d - b.d);
+                for (const out of outlets.slice(0, 3)) {
+                    let markIdx = -1, markD = 250;
+                    for (let i = 1; i < gPts.length; i++) {
+                        if (usedDefs.has(i) || gPts[i][0] < -50) continue;
+                        const anc = anchorPts[i] || gPts[i];
+                        const d = Math.hypot(anc[0] - out.pt[0], anc[1] - out.pt[1]);
+                        if (d < markD) { markD = d; markIdx = i; }
+                    }
+                    if (markIdx > 0) {
+                        usedDefs.add(markIdx);
+                        // Ustawienie w korytarzu podania między piłką a rywalem + lekko od strony własnej bramki
+                        const laneX = clampX(tvLerp(out.pt[0], bx, 0.34) + dirToGoal * 8);
+                        const laneY = clampY(tvLerp(out.pt[1], by, 0.34));
+                        const anc = anchorPts[markIdx] || gPts[markIdx];
+                        const dxm = laneX - anc[0], dym = laneY - anc[1];
+                        const moveD = Math.hypot(dxm, dym);
+                        const maxStep = 108;
+                        if (moveD > maxStep) {
+                            gPts[markIdx][0] = clampX(anc[0] + (dxm / moveD) * maxStep);
+                            gPts[markIdx][1] = clampY(anc[1] + (dym / moveD) * maxStep);
+                        } else {
+                            gPts[markIdx][0] = laneX;
+                            gPts[markIdx][1] = laneY;
+                        }
+                    }
+                }
+            }
+
+            // 3. Delikatne rozdzielenie, by pressujący nie zlewali się w jedną kropkę
+            for (let i = 1; i < gPts.length; i++) {
+                if (gPts[i][0] < -50) continue;
+                for (let j = i + 1; j < gPts.length; j++) {
+                    if (gPts[j][0] < -50) continue;
+                    const dxp = gPts[j][0] - gPts[i][0];
+                    const dyp = gPts[j][1] - gPts[i][1];
+                    const dist = Math.hypot(dxp, dyp);
+                    if (dist > 0.1 && dist < 26) {
+                        const push = (26 - dist) * 0.25;
+                        const nx = dxp / dist, ny = dyp / dist;
+                        gPts[i][0] = clampX(gPts[i][0] - nx * push);
+                        gPts[i][1] = clampY(gPts[i][1] - ny * push);
+                        gPts[j][0] = clampX(gPts[j][0] + nx * push);
+                        gPts[j][1] = clampY(gPts[j][1] + ny * push);
+                    }
+                }
+            }
+
+            // Płynne mieszanie między pełnym gegenpressingiem (w=1) a klasycznym blokiem defensywnym (w=0)
+            for (let i = 1; i < losingPts.length; i++) {
+                if (losingPts[i][0] < -50 || gPts[i][0] < -50) continue;
+                losingPts[i][0] = clampX(tvLerp(losingPts[i][0], gPts[i][0], w));
+                losingPts[i][1] = clampY(tvLerp(losingPts[i][1], gPts[i][1], w));
+            }
+        }
+
         function getFootballOpenSequence(match, possH, homeForm = "4-3-3", awayForm = "4-3-3") {
-            const cacheKey = `${match.id}:${possH}:${homeForm}:${awayForm}:v3`;
+            const cacheKey = `${match.id}:${possH}:${homeForm}:${awayForm}:v4`;
             if (fbOpenSeqCache.has(cacheKey)) return fbOpenSeqCache.get(cacheKey);
 
-            const rng = mulberry32(hashStringToSeed32(`${match.id}|fbseq3|${possH}|${homeForm}|${awayForm}`));
+            const rng = mulberry32(hashStringToSeed32(`${match.id}|fbseq4|${possH}|${homeForm}|${awayForm}`));
             const beats = [];
+            const fbSecPerMin = Math.max(0.5, (MATCH_LIVE_DURATION_MS / 89) / 1000);
 
             const cloneFullSnap = s => ({
                 h: s.h.map(p => [p[0], p[1]]),
@@ -30073,6 +30361,7 @@
                 let curSnap = evalFootballBeatSnapshot(team, secondHalf, carrier, shiftX, shiftY, 0, 26, homeForm, awayForm);
                 let curMin = startMin;
                 let stepNo = 0;
+                let activeLoss = null;
 
                 while (curMin < endMin) {
                     const attForm = team === "H" ? homeForm : awayForm;
@@ -30111,6 +30400,7 @@
                         const prevTeam = team;
                         const newTeam = team === "H" ? "A" : "H";
                         const homeAttacksRight = !secondHalf;
+                        const prevAttRight = prevTeam === "H" ? homeAttacksRight : !homeAttacksRight;
                         const isInterceptedPass = rng() < 0.56;
                         const targetSnap = evalFootballBeatSnapshot(team, secondHalf, nextCarrier, nextShiftX, nextShiftY, stepNo, 26, homeForm, awayForm);
                         const defArrNow = newTeam === "H" ? curSnap.h : curSnap.a;
@@ -30126,34 +30416,69 @@
                             ? [sportClamp(tvLerp(laneMidX, defArrNow[tackler][0], 0.35), 60, 840), sportClamp(tvLerp(laneMidY, defArrNow[tackler][1], 0.35), 48, 452)]
                             : [sportClamp(tvLerp(curSnap.bx, defArrNow[tackler][0], 0.25), 60, 840), sportClamp(tvLerp(curSnap.by, defArrNow[tackler][1], 0.25), 48, 452)];
 
+                        // Kotwica drużyny tracącej: jej realne ustawienie z chwili straty (zero nagłej ucieczki na własną połowę!)
+                        const prevArrNow = prevTeam === "H" ? curSnap.h : curSnap.a;
+                        const anchorLosingPts = prevArrNow.map(p => [p[0], p[1]]);
+                        if (anchorLosingPts[carrier]) {
+                            anchorLosingPts[carrier][0] = sportClamp(tvLerp(anchorLosingPts[carrier][0], duelPt[0], 0.45), 54, 846);
+                            anchorLosingPts[carrier][1] = sportClamp(tvLerp(anchorLosingPts[carrier][1], duelPt[1], 0.45), 44, 456);
+                        }
+                        if (isInterceptedPass && anchorLosingPts[nextCarrier]) {
+                            anchorLosingPts[nextCarrier][0] = sportClamp(tvLerp(anchorLosingPts[nextCarrier][0], duelPt[0], 0.52), 54, 846);
+                            anchorLosingPts[nextCarrier][1] = sportClamp(tvLerp(anchorLosingPts[nextCarrier][1], duelPt[1], 0.52), 44, 456);
+                        }
+
+                        // Czas trwania gegenpressingu: 1.3–2.4 s (dłużej po stracie wysoko, krócej pod własną bramką)
+                        const prevLocalLossX = prevAttRight ? duelPt[0] : (900 - duelPt[0]);
+                        const baseGegenSec = prevLocalLossX > 520 ? 2.20 : prevLocalLossX > 340 ? 1.85 : 1.45;
+                        const gegenDurSec = sportClamp(baseGegenSec + (rng() - 0.5) * 0.36, 1.25, 2.45);
+                        const lossMin = curMin + (nextMin - curMin) * 0.68;
+                        const gegenEndMin = lossMin + gegenDurSec / fbSecPerMin;
+                        const recoverEndMin = gegenEndMin + 2.30 / fbSecPerMin;
+
+                        activeLoss = {
+                            losingTeam: prevTeam,
+                            winningTeam: newTeam,
+                            losingAttacksRight: prevAttRight,
+                            lossMin,
+                            gegenEndMin,
+                            recoverEndMin,
+                            lossX: duelPt[0],
+                            lossY: duelPt[1],
+                            loserCarrier: carrier,
+                            intendedTarget: isInterceptedPass ? nextCarrier : -1,
+                            anchorLosingPts,
+                            gegenDurSec,
+                            lastPressW: 1.0,
+                            broken: false,
+                            brokenAtMin: null,
+                            breakFromW: 1.0
+                        };
+
                         const newAttRight = newTeam === "H" ? homeAttacksRight : !homeAttacksRight;
                         const localNewX = newAttRight ? duelPt[0] : (900 - duelPt[0]);
                         const newShiftX = sportClamp((localNewX - 420) * 0.72, -135, 110);
                         const newShiftY = sportClamp((duelPt[1] - 250) * 0.85, -125, 125);
-                        const endSnap = cloneFullSnap(evalFootballBeatSnapshot(newTeam, secondHalf, tackler, newShiftX, newShiftY, stepNo, 20, homeForm, awayForm));
+                        const endSnap = cloneFullSnap(evalFootballBeatSnapshot(newTeam, secondHalf, tackler, newShiftX, newShiftY, stepNo, 18, homeForm, awayForm));
                         // Przypnij przejmującego i piłkę w tym samym punkcie — zero teleportacji / „ducha”!
-                        const endDefArr = newTeam === "H" ? endSnap.h : endSnap.a;
-                        if (endDefArr[tackler]) {
-                            endDefArr[tackler][0] = duelPt[0];
-                            endDefArr[tackler][1] = duelPt[1];
+                        const endWinArr = newTeam === "H" ? endSnap.h : endSnap.a;
+                        const endLoseArr = prevTeam === "H" ? endSnap.h : endSnap.a;
+                        if (endWinArr[tackler]) {
+                            endWinArr[tackler][0] = duelPt[0];
+                            endWinArr[tackler][1] = duelPt[1];
                         }
                         endSnap.bx = duelPt[0];
                         endSnap.by = duelPt[1];
-                        // Niech adresat podania również podchodzi do piłki (nigdy nie ucieka!)
-                        if (isInterceptedPass) {
-                            const endOldAtt = prevTeam === "H" ? endSnap.h : endSnap.a;
-                            if (endOldAtt[nextCarrier]) {
-                                endOldAtt[nextCarrier][0] = sportClamp(tvLerp(endOldAtt[nextCarrier][0], duelPt[0], 0.42), 54, 846);
-                                endOldAtt[nextCarrier][1] = sportClamp(tvLerp(endOldAtt[nextCarrier][1], duelPt[1], 0.42), 44, 456);
-                            }
-                        }
+                        // Zamiast cofać całą drużynę na własną połowę, natychmiastowy doskok + krycie linii podań!
+                        applyGegenpressShape(endLoseArr, endWinArr, anchorLosingPts, duelPt[0], duelPt[1], prevAttRight, activeLoss, 1.0, tackler);
+
                         const duelLabel = isInterceptedPass
-                            ? "⚡ Niecelne podanie — przechwyt obrońcy na linii podania!"
+                            ? "⚡ Przechwyt! Natychmiastowy gegenpressing i doskok do piłki"
                             : isAttacker
-                                ? "🛡️ Podwojenie i czysty odbiór obrońcy!"
+                                ? "🛡️ Odbiór po podwojeniu — strata i błyskawiczny doskok!"
                                 : carrier >= 5
-                                    ? "⚡ Przechwyt w środku pola pod pressingiem!"
-                                    : "🛡️ Przecięte wyprowadzenie i szybki odbiór!";
+                                    ? "⚡ Przechwyt w środku — walka o odbiór i krycie!"
+                                    : "🛡️ Przecięte wyprowadzenie — pressing natychmiastowy!";
 
                         beats.push({
                             startMin: curMin, endMin: nextMin, secondHalf,
@@ -30163,6 +30488,8 @@
                             startSnap: curSnap, endSnap,
                             isTurnover: true, isInterceptedPass, isSwitch: false, zoneKind: curZone,
                             arcZ: isInterceptedPass ? 0.08 : 0.04,
+                            gegenStartW: 0.0, gegenEndW: 1.0, gegenTeam: prevTeam,
+                            gegenMeta: { losingTeam: prevTeam, loserCarrier: carrier, intendedTarget: isInterceptedPass ? nextCarrier : -1, lossX: duelPt[0], lossY: duelPt[1], gegenDurSec },
                             label: duelLabel
                         });
                         team = newTeam;
@@ -30181,8 +30508,61 @@
                     const isCrossSwitch = Math.abs(nextSnap.by - curSnap.by) > 165;
                     const isLayoffToMid = (carrier === attRoles.st || carrier === attRoles.st2) && !["ST", "ST2"].includes(targetRole);
 
+                    let gegenStartW = 0, gegenEndW = 0, gegenTeam = "", gegenMeta = null;
+                    if (activeLoss && team === activeLoss.winningTeam) {
+                        const loseTeamKey = activeLoss.losingTeam;
+                        const nextWinArr = team === "H" ? nextSnap.h : nextSnap.a;
+                        const nextLoseArr = loseTeamKey === "H" ? nextSnap.h : nextSnap.a;
+                        gegenStartW = activeLoss.lastPressW;
+                        gegenTeam = loseTeamKey;
+
+                        const timePressW = nextMin <= activeLoss.gegenEndMin
+                            ? 1.0
+                            : nextMin >= activeLoss.recoverEndMin
+                                ? 0.0
+                                : (1 - tvSmoothstep((nextMin - activeLoss.gegenEndMin) / Math.max(0.05, activeLoss.recoverEndMin - activeLoss.gegenEndMin)));
+
+                        const counterEsc = computeCounterEscapeFactor(nextSnap.bx, nextSnap.by, activeLoss.lossX, activeLoss.lossY, nextLoseArr, activeLoss.losingAttacksRight, passDist, isCrossSwitch);
+                        if (!activeLoss.broken && counterEsc > 0.30) {
+                            activeLoss.broken = true;
+                            activeLoss.brokenAtMin = curMin;
+                            activeLoss.breakFromW = activeLoss.lastPressW;
+                        }
+                        if (activeLoss.broken) {
+                            const breakSpanMin = 1.80 / fbSecPerMin;
+                            const breakT = sportClamp((nextMin - activeLoss.brokenAtMin) / Math.max(0.05, breakSpanMin), 0, 1);
+                            gegenEndW = Math.min(timePressW, activeLoss.breakFromW * (1 - tvSmoothstep(breakT)));
+                        } else {
+                            gegenEndW = timePressW;
+                        }
+
+                        if (gegenEndW > 0.005) {
+                            applyGegenpressShape(nextLoseArr, nextWinArr, activeLoss.anchorLosingPts, nextSnap.bx, nextSnap.by, activeLoss.losingAttacksRight, activeLoss, gegenEndW, nextCarrier);
+                        }
+                        gegenMeta = {
+                            losingTeam: loseTeamKey,
+                            loserCarrier: activeLoss.loserCarrier,
+                            intendedTarget: activeLoss.intendedTarget,
+                            lossX: activeLoss.lossX,
+                            lossY: activeLoss.lossY,
+                            gegenDurSec: activeLoss.gegenDurSec,
+                            counterBroken: activeLoss.broken
+                        };
+                        activeLoss.lastPressW = gegenEndW;
+                    } else {
+                        activeLoss = null;
+                    }
+
                     let label = "Budowanie ataku pozycyjnego";
-                    if (["GK"].includes(defFormObj.roles[carrier])) label = "Budowanie ataku od bramkarza";
+                    if (gegenEndW >= 0.55) {
+                        label = "🔥 Gegenpressing po stracie — doskok i krycie korytarzy podań";
+                    } else if (activeLoss?.broken && gegenStartW >= 0.35) {
+                        label = "⚡ Rywal wychodzi z kontrą — płynne cofanie w formacji";
+                    } else if (gegenEndW > 0.08 && gegenEndW < 0.55) {
+                        label = activeLoss?.broken
+                            ? "⚡ Rywal wychodzi z kontrą — płynne cofanie w formacji"
+                            : "🛡️ Zakończenie pressingu — płynne cofanie w bloku";
+                    } else if (["GK"].includes(defFormObj.roles[carrier])) label = "Budowanie ataku od bramkarza";
                     else if (carrier === prevCarrier && candidates.length > 0) label = "Krótka gra na klepkę";
                     else if (stepNo % 5 === 2 && passDist < 120) label = "Krótka gra na klepkę w trójkącie";
                     else if (isLayoffToMid) label = "Zgranie napastnika na drugą linię";
@@ -30203,8 +30583,13 @@
                         isSwitch: isCrossSwitch,
                         zoneKind: curZone,
                         arcZ: isCrossSwitch ? 0.66 : passDist > 185 ? 0.42 : 0.08,
+                        gegenStartW, gegenEndW, gegenTeam, gegenMeta,
                         label
                     });
+
+                    if (activeLoss && (gegenEndW <= 0.01 || nextMin >= activeLoss.recoverEndMin)) {
+                        activeLoss = null;
+                    }
 
                     prevCarrier = carrier;
                     carrier = nextCarrier;
@@ -30251,7 +30636,10 @@
             const zoneKind = beat.zoneKind || "MID";
             // Realistyczne zmęczenie w końcówce meczu (po 70' nieco wolniejszy ruch bez piłki, bardziej zwarty blok)
             const fatigue = exactDisplayMin > 70 ? (1 - sportClamp((exactDisplayMin - 70) / 80, 0, 0.22)) : 1.0;
-            const paceMul = (zoneKind === "BUILD" ? 1.02 : zoneKind === "ATT" ? 1.24 : 1.13) * fatigue;
+            const livePressW = (beat.gegenStartW > 0 || beat.gegenEndW > 0)
+                ? tvLerp(beat.gegenStartW || 0, beat.gegenEndW || 0, pEase)
+                : 0;
+            const paceMul = (zoneKind === "BUILD" ? 1.02 : zoneKind === "ATT" ? 1.24 : 1.13) * (1 + livePressW * 0.14) * fatigue;
             // Obwiednia fazowa sin(t*π): równa 0 na początku i końcu każdego beatu (zero skoków i chaosu!)
             const env = Math.sin(t * Math.PI);
             const refBx = bxRefForMicroRun(bx, beat.endSnap.bx);
@@ -30263,17 +30651,27 @@
                 const teamCode = isHomeTeam ? "H" : "A";
                 const isAtt = beat.toTeam === teamCode;
                 const isPasserTeam = beat.fromTeam === teamCode;
+                const isGegenTeam = !!(beat.gegenTeam === teamCode && livePressW > 0.04);
                 const fDef = getFormationDef(isHomeTeam ? homeForm : awayForm);
                 const dir = (isHomeTeam ? hRight : !hRight) ? 1 : -1;
 
-                // Znajdź dwóch najbliższych obrońców (1. doskakuje do pressingu, 2. asekuruje za nim)
+                // Znajdź czterech najbliższych obrońców (1. aktywny doskok, 2.–4. krycie i korytarze podań w gegenpressingu)
                 let pressIdx = -1, coverIdx = -1, bestD = Infinity, secondD = Infinity;
-                if (!isAtt) {
+                const laneHoldSet = new Set();
+                if (!isAtt || (beat.isTurnover && isPasserTeam)) {
+                    const dists = [];
                     for (let i = 1; i < pts.length; i++) {
                         if (pts[i][0] < -50) continue;
                         const d = Math.hypot(pts[i][0] - bx, pts[i][1] - by);
+                        const bias = (isGegenTeam && beat.gegenMeta && i === beat.gegenMeta.loserCarrier) ? -24 : 0;
+                        dists.push({ i, d: d + bias });
                         if (d < bestD) { secondD = bestD; coverIdx = pressIdx; bestD = d; pressIdx = i; }
                         else if (d < secondD) { secondD = d; coverIdx = i; }
+                    }
+                    if (isGegenTeam) {
+                        dists.sort((x, y) => x.d - y.d);
+                        if (dists[0]) { pressIdx = dists[0].i; }
+                        for (let k = 1; k < Math.min(4, dists.length); k++) laneHoldSet.add(dists[k].i);
                     }
                 }
 
@@ -30296,7 +30694,7 @@
                         }
                         continue;
                     }
-                    if (isAtt) {
+                    if (isAtt && !(beat.isTurnover && isGegenTeam)) {
                         // Podający płynnie wchodzi w przestrzeń (ruch po podaniu — brak zamrażania!)
                         if (isPasserTeam && i === beat.fromCarrier && !beat.isTurnover && beat.fromCarrier !== beat.toCarrier) {
                             const suppY = (refBy - pts[i][1]) * 0.03;
@@ -30323,12 +30721,20 @@
                             pts[i][1] = sportClamp(pts[i][1] + supportY * env * fatigue, 44, 456);
                         }
                     } else {
-                        // Zwarta defensywa: pressing na piłce + asekuracja + przesunięcie całego bloku
+                        // Aktywny gegenpressing tuż po stracie -> płynne przejście do zwartego bloku defensywnego
                         if (i === pressIdx && i !== beat.toCarrier) {
-                            const pDx = Math.max(-10, Math.min(10, (bx - pts[i][0]) * 0.14));
-                            const pDy = Math.max(-10, Math.min(10, (by - pts[i][1]) * 0.14));
+                            const mult = isGegenTeam ? (1.0 + 0.45 * livePressW) : 1.0;
+                            const maxP = isGegenTeam ? (10 + 4 * livePressW) : 10;
+                            const pDx = sportClamp((bx - pts[i][0]) * (0.14 * mult), -maxP, maxP);
+                            const pDy = sportClamp((by - pts[i][1]) * (0.14 * mult), -maxP, maxP);
                             pts[i][0] = sportClamp(pts[i][0] + pDx * env * fatigue, 54, 846);
                             pts[i][1] = sportClamp(pts[i][1] + pDy * env * fatigue, 44, 456);
+                        } else if (isGegenTeam && laneHoldSet.has(i)) {
+                            // Sąsiedzi aktywnie domykają korytarze podań wokół piłki (zero uciekania do tyłu!)
+                            const holdX = sportClamp((bx - pts[i][0]) * (0.09 * livePressW), -7.5, 7.5);
+                            const holdY = sportClamp((by - pts[i][1]) * (0.09 * livePressW), -7.5, 7.5);
+                            pts[i][0] = sportClamp(pts[i][0] + holdX * env * fatigue, 54, 846);
+                            pts[i][1] = sportClamp(pts[i][1] + holdY * env * fatigue, 44, 456);
                         } else if (i === coverIdx) {
                             const coverX = bx - dir * 24;
                             const cDx = Math.max(-6.5, Math.min(6.5, (coverX - pts[i][0]) * 0.07));
@@ -31132,14 +31538,14 @@
             };
         }
 
-        function getFootballDisplayClock(match, nowMs = getServerNowMs()) {
+        function getFootballDisplayClock(match, nowMs = getServerNowMs(), perfNowOverride = null) {
             if (!match || match.status === "SCHEDULED") return { exactDisplayMin: 1, minute: 1, hs: 0, as: 0 };
             if (match.status === "FINISHED") {
                 return { exactDisplayMin: 90, minute: 90, hs: match.homeScore ?? 0, as: match.awayScore ?? 0 };
             }
             const startMs = new Date(match.startTime).getTime();
             const prevMin = clampNum(match.liveMinute || 1, 1, 90);
-            const elapsed = getSmoothLiveElapsedMs(match, startMs, nowMs, MATCH_LIVE_DURATION_MS, Math.max(0, (prevMin - 1) / 89));
+            const elapsed = getSmoothLiveElapsedMs(match, startMs, nowMs, MATCH_LIVE_DURATION_MS, Math.max(0, (prevMin - 1) / 89), perfNowOverride);
             const rawExactMin = clampNum(1 + (elapsed / MATCH_LIVE_DURATION_MS) * 89, 1, 90);
             // Synchronizacja 1:1 — zegar i wizualizacja na boisku nigdy nie mogą się rozjechać!
             const exactDisplayMin = elapsed >= MATCH_LIVE_DURATION_MS ? 90 : clampNum(Math.max(prevMin, rawExactMin), 1, 89.99);
@@ -31159,7 +31565,7 @@
             };
         }
 
-        function buildFootballPitchFrame(match, nowMs = getServerNowMs()) {
+        function buildFootballPitchFrame(match, nowMs = getServerNowMs(), perfNowOverride = null) {
             const matchId = match?.id ? String(match.id) : "";
             const homeForm = getTeamFormationName(match?.homeTeam);
             const awayForm = getTeamFormationName(match?.awayTeam);
@@ -31176,7 +31582,7 @@
             if (!match.simPlan && match.status === "LIVE") {
                 try { match.simPlan = generateMatchSimulationPlan(match); } catch (err) { console.error("Błąd odtwarzania simPlan dla meczu", matchId, err); }
             }
-            const { exactDisplayMin } = getFootballDisplayClock(match, nowMs);
+            const { exactDisplayMin } = getFootballDisplayClock(match, nowMs, perfNowOverride);
             const secondHalf = exactDisplayMin > 45;
             const homeAttacksRight = !secondHalf;
             const possH = match.simPlan?.finalStats?.possH || 50;
@@ -31404,12 +31810,12 @@
             return dom;
         }
 
-        function patchFootballPitchContainerDOM(wrapEl, match) {
+        function patchFootballPitchContainerDOM(wrapEl, match, nowOverride = null, perfNowOverride = null) {
             if (!wrapEl || !match) return false;
             const wrapMatchId = wrapEl.getAttribute("data-match-id");
             if (wrapMatchId && String(wrapMatchId) !== String(match.id)) return false;
-            const now = getServerNowMs();
-            const rawFrame = buildFootballPitchFrame(match, now);
+            const now = Number.isFinite(nowOverride) ? nowOverride : getServerNowMs();
+            const rawFrame = buildFootballPitchFrame(match, now, perfNowOverride);
             const dom = getFootballDomRefs(wrapEl);
 
             if (rawFrame.empty) {
@@ -31433,7 +31839,7 @@
                 return true;
             }
 
-            const frame = smoothDampContainerFrame(fbSmoothStateMap, wrapEl, rawFrame, now, "fb");
+            const frame = smoothDampContainerFrame(fbSmoothStateMap, wrapEl, rawFrame, now, "fb", perfNowOverride);
             wrapEl.classList.toggle("is-goal", !!frame.isGoal);
 
             const possTeam = frame.possession === "AWAY" || frame.possession === "A" ? match.awayTeam : match.homeTeam;
