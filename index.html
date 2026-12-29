@@ -30172,6 +30172,7 @@
 
         const nbaChoreoCache = new Map();
         const nbaSeamCache = new Map();
+        const nbaPatchedKfsCache = new Map();
         const nbaDomCache = new WeakMap();
         const fbDomCache = new WeakMap();
 
@@ -30275,29 +30276,36 @@
             let kfs = built.kfs;
 
             if (seamlessInfo && !seamlessInfo.needsCut && seamlessInfo.pLast && kfs.length >= 2) {
-                const pLast = seamlessInfo.pLast;
-                const prevHomeOff = prevEv.team === "HOME";
-                const prevEndH = prevHomeOff ? pLast.att : pLast.def;
-                const prevEndA = prevHomeOff ? pLast.def : pLast.att;
-                const nextK0 = kfs[0];
-                const nextK1 = kfs[1];
-                const startCarrier = typeof seamlessInfo.prevCarrier === "number" ? seamlessInfo.prevCarrier : nextK0.carrier;
-                kfs = kfs.slice();
-                kfs[0] = {
-                    ...nextK0,
-                    att: (isHomeOff ? prevEndH : prevEndA),
-                    def: (isHomeOff ? prevEndA : prevEndH),
-                    bx: pLast.bx,
-                    by: pLast.by,
-                    bz: pLast.bz || 0,
-                    carrier: startCarrier
-                };
-                if ((seamlessInfo.isConsecutiveFt || seamlessInfo.isPostScore || startCarrier !== nextK1.carrier) && !nextK1.trailKind && Math.hypot(nextK1.bx - kfs[0].bx, nextK1.by - kfs[0].by) > 18) {
-                    kfs[1] = { ...nextK1, trailKind: "PASS", ballEase: "fast", arcZ: nextK1.arcZ || 0.24 };
+                const patchedKey = `${match.id}|${evIdx}|${prevEv?.actionKind || ""}|${nextEv?.actionKind || ""}|${nextEv?.playVariant ?? ""}|${hoopSide}|${isHomeOff ? "H" : "A"}|${typeof seamlessInfo.prevCarrier === "number" ? seamlessInfo.prevCarrier : "x"}|${seamlessInfo.isConsecutiveFt ? 1 : 0}|${seamlessInfo.isPostScore ? 1 : 0}`;
+                const cachedPatched = nbaPatchedKfsCache.get(patchedKey);
+                if (cachedPatched) {
+                    kfs = cachedPatched;
+                } else {
+                    const pLast = seamlessInfo.pLast;
+                    const prevHomeOff = prevEv.team === "HOME";
+                    const prevEndH = prevHomeOff ? pLast.att : pLast.def;
+                    const prevEndA = prevHomeOff ? pLast.def : pLast.att;
+                    const nextK0 = kfs[0];
+                    const nextK1 = kfs[1];
+                    const startCarrier = typeof seamlessInfo.prevCarrier === "number" ? seamlessInfo.prevCarrier : nextK0.carrier;
+                    kfs = kfs.slice();
+                    kfs[0] = {
+                        ...nextK0,
+                        att: (isHomeOff ? prevEndH : prevEndA),
+                        def: (isHomeOff ? prevEndA : prevEndH),
+                        bx: pLast.bx,
+                        by: pLast.by,
+                        bz: pLast.bz || 0,
+                        carrier: startCarrier
+                    };
+                    if ((seamlessInfo.isConsecutiveFt || seamlessInfo.isPostScore || startCarrier !== nextK1.carrier) && !nextK1.trailKind && Math.hypot(nextK1.bx - kfs[0].bx, nextK1.by - kfs[0].by) > 18) {
+                        kfs[1] = { ...nextK1, trailKind: "PASS", ballEase: "fast", arcZ: nextK1.arcZ || 0.24 };
+                    }
+                    kfs = enforceKeyframeBallSpeedLimits(kfs, "nba");
+                    if (nbaPatchedKfsCache.size > 160) nbaPatchedKfsCache.clear();
+                    nbaPatchedKfsCache.set(patchedKey, kfs);
                 }
             }
-
-            kfs = enforceKeyframeBallSpeedLimits(kfs, "nba");
             const isFtPlay = nextEv?.actionKind === "FT_MAKE" || nextEv?.actionKind === "FT_MISS";
             const clampedU = sportClamp(u, 0, 1);
             const f = evalWaypointTimeline(kfs, clampedU, evIdx, { continuous: true, disableLivingDrift: isFtPlay && clampedU > 0.35 });
@@ -30705,7 +30713,7 @@
             const liveBetHtml = match.status === "LIVE" ? renderSportLiveMarketsHTML(match) : "";
 
             const body = document.getElementById("sportsLiveBody");
-            const isAlreadyMounted = body && body.dataset.liveRenderedKey === `nba:${match.id}`;
+            const isAlreadyMounted = body && body.dataset.liveRenderedKey === `basketball:${match.id}`;
             if (isAlreadyMounted) {
                 if (!sportsVisualRafId) patchNBACourtContainerDOM(body.querySelector('[data-nba-court-wrap="modal"]'), match);
                 const topEl = body.querySelector('[data-role="nba-top-zone"]');
@@ -30742,7 +30750,7 @@
                 return body.innerHTML;
             }
 
-            if (body) body.dataset.liveRenderedKey = `nba:${match.id}`;
+            if (body) body.dataset.liveRenderedKey = `basketball:${match.id}`;
             return `<div data-role="nba-top-zone">
                     <div class="sports-live-meta"><span class="badge ${match.status === "LIVE" ? "badge-live" : "badge-gold"}">${status}</span><span class="badge">${st.quarter === 5 ? "Dogrywka" : `Kwarta ${st.quarter || 1}`}</span><span class="badge">Zegar ${st.clock || "12:00"}</span>${h2h ? `<span class="badge">H2H ${h2h.homeWins}:${h2h.awayWins}</span>` : ""}</div>
                     <div class="sports-live-scoreboard mt-2"><div class="team">${esc(match.homeTeam)}<div class="muted" style="font-size:.68rem;">Gospodarze (${esc(getNBATeamShort(match.homeTeam))})</div></div><div class="score">${homeScore} : ${awayScore}</div><div class="team">${esc(match.awayTeam)}<div class="muted" style="font-size:.68rem;">Goście (${esc(getNBATeamShort(match.awayTeam))})</div></div></div>
