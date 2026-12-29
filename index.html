@@ -5,7 +5,7 @@
     <link rel="icon" type="image/svg+xml"
         href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23eab308'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Arial,sans-serif' font-size='38' font-weight='bold' fill='%23111827'%3EA%3C/text%3E%3C/svg%3E">
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>AurumBet — Symulator Sportu i Kasyna</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
@@ -48,6 +48,13 @@
             box-sizing: border-box;
             margin: 0;
             padding: 0;
+        }
+
+        html,
+        body {
+            touch-action: manipulation;
+            -webkit-text-size-adjust: 100%;
+            text-size-adjust: 100%;
         }
 
         body {
@@ -6002,6 +6009,183 @@
             .shop-category-tabs { margin-left:-2px; margin-right:-2px; }
         }
 
+        /* ---------- Mobilna blokada przypadkowego przybliżania ---------- */
+        button,
+        a,
+        [role="button"],
+        .btn,
+        .odd-btn,
+        .bobj-mkt-btn,
+        .bobj-chip-btn,
+        .roul-cell,
+        .nav-btn,
+        .casino-game-tab,
+        .auth-tab-btn,
+        .nick-chip,
+        .react-btn,
+        .chest-cell,
+        .cr-lane,
+        .tv-cut-pill,
+        .direct-confirm-btn,
+        .direct-cancel-btn {
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .chat-messages-box,
+        .play-by-play,
+        .dart-history,
+        .modal-live-slip-legs {
+            touch-action: pan-y;
+            -webkit-overflow-scrolling: touch;
+        }
+        @media (hover:none) and (pointer:coarse), (max-width:920px) {
+            input,
+            select,
+            textarea {
+                font-size: 16px;
+            }
+            .modal-live-slip-stake-row input {
+                min-width: 84px;
+            }
+        }
+
+        /* ---------- Dwuetapowe potwierdzanie zakładów bezpośrednich ---------- */
+        @keyframes dcArmPulse {
+            0%, 100% { box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.92), 0 0 14px rgba(250, 204, 21, 0.42); }
+            50% { box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.96), 0 0 20px rgba(74, 222, 128, 0.50); }
+        }
+        .is-confirm-armed {
+            position: relative !important;
+            z-index: 4 !important;
+            border-color: #facc15 !important;
+            background-image: linear-gradient(135deg, rgba(250, 204, 21, 0.22), rgba(34, 197, 94, 0.20)) !important;
+            animation: dcArmPulse 1.25s ease-in-out infinite;
+            transform: scale(1.02);
+        }
+        .roul-cell.is-confirm-armed::after {
+            content: "✓";
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #22c55e;
+            color: #052e16;
+            border: 1.5px solid #ffffff;
+            font-size: 0.62rem;
+            font-weight: 900;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+        }
+        .btn.is-confirm-armed[data-out-key]::after {
+            content: " · ✓";
+            color: #4ade80;
+            font-weight: 900;
+        }
+        .bobj-confirm-badge {
+            display: none;
+            position: absolute;
+            top: 4px;
+            right: 5px;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: #22c55e;
+            color: #052e16;
+            font-size: 0.58rem;
+            font-weight: 900;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.38);
+            pointer-events: none;
+        }
+        .bobj-mkt-btn.is-confirm-armed .bobj-confirm-badge {
+            display: inline-block;
+        }
+        .is-confirm-busy,
+        .direct-confirm-bar.is-busy {
+            opacity: 0.68 !important;
+            pointer-events: none !important;
+        }
+        .direct-confirm-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 10px 0;
+            padding: 10px 12px;
+            border-radius: 12px;
+            border: 1.5px solid rgba(250, 204, 21, 0.78);
+            background: linear-gradient(135deg, rgba(234, 179, 8, 0.14), rgba(22, 163, 74, 0.14));
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.25);
+            font-size: 0.8rem;
+        }
+        .direct-confirm-bar.is-invalid {
+            border-color: var(--red);
+            background: linear-gradient(135deg, rgba(244, 63, 94, 0.14), rgba(15, 23, 42, 0.25));
+        }
+        .direct-confirm-info {
+            min-width: 0;
+            flex: 1 1 200px;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .direct-confirm-title {
+            font-weight: 900;
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .direct-confirm-sub {
+            font-size: 0.74rem;
+            color: var(--muted);
+        }
+        .direct-confirm-warn {
+            font-size: 0.73rem;
+            font-weight: 800;
+            color: #fbbf24;
+        }
+        .direct-confirm-bar.is-invalid .direct-confirm-warn {
+            color: var(--red);
+        }
+        .direct-confirm-actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 7px;
+            flex-shrink: 0;
+        }
+        .direct-confirm-inline-wrap {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            flex-wrap: wrap;
+        }
+        .cashout-inline-btn.is-confirm-armed {
+            width: calc(100% - 36px) !important;
+            display: inline-flex;
+            vertical-align: middle;
+        }
+        .cashout-inline-btn.is-confirm-armed + .dc-inline-cancel-x {
+            margin-top: 6px;
+            margin-left: 5px;
+            vertical-align: middle;
+        }
+        @media (max-width: 560px) {
+            .direct-confirm-actions {
+                width: 100%;
+                display: grid;
+                grid-template-columns: 1fr auto;
+            }
+        }
+
     </style>
 </head>
 
@@ -6479,10 +6663,11 @@
                         <div class="flex flex-wrap" style="gap:6px;">
                             <label class="muted" style="font-size:0.76rem; font-weight:700;">Stawka (PLN):</label>
                             <input type="number" id="outrightStakeInput" value="20" min="1" step="1"
-                                style="width:92px; padding:7px 9px;" />
+                                style="width:92px; padding:7px 9px;" oninput="onOutrightStakeInput()" />
                         </div>
                     </div>
                     <div id="outrightLeagueTabs" class="flex flex-wrap mt-3"></div>
+                    <div id="outrightConfirmBar" class="direct-confirm-bar mt-3" style="display:none;" aria-live="polite"></div>
                 </div>
                 <div class="card mb-3" id="outrightLeaguePane">
                     <div class="table-wrap">
@@ -6649,13 +6834,13 @@
                         stawkę. Inny gracz przyjmuje przeciwną stronę — wygrany zabiera całą pulę 2×!</p>
                     <div class="mt-3">
                         <label class="muted" style="font-size:0.74rem; font-weight:700;">Mecz przedmeczowy (Piłka / Dart / NBA):</label>
-                        <select id="pvpMatchSelect" class="mt-2" onchange="updatePvpSideSelectOptions()"></select>
+                        <select id="pvpMatchSelect" class="mt-2" onchange="updatePvpSideSelectOptions(); onPvpCreateInputChange('match');"></select>
                     </div>
                     <div class="grid-2 mt-2">
                         <div>
                             <label class="muted" style="font-size:0.74rem; font-weight:700;">Twoja strona (kontra
                                 rywala):</label>
-                            <select id="pvpSideSelect" class="mt-2">
+                            <select id="pvpSideSelect" class="mt-2" onchange="onPvpCreateInputChange('match')">
                                 <option value="1|X2">Gospodarz wygra (1) vs X2</option>
                                 <option value="2|1X">Gość wygra (2) vs 1X</option>
                                 <option value="OVER25|UNDER25">Powyżej 2.5 goli vs Poniżej 2.5</option>
@@ -6664,11 +6849,12 @@
                         <div>
                             <label class="muted" style="font-size:0.74rem; font-weight:700;">Stawka każdego gracza
                                 (PLN):</label>
-                            <input type="number" id="pvpMatchStake" value="50" min="1" step="1" class="mt-2" />
+                            <input type="number" id="pvpMatchStake" value="50" min="1" step="1" class="mt-2" oninput="onPvpCreateInputChange('match')" />
                         </div>
                     </div>
-                    <button type="button" class="btn btn-gold mt-3" style="width:100%;"
+                    <button type="button" class="btn btn-gold mt-3" style="width:100%;" data-dc-key="pvp:create:match"
                         onclick="createPvpMatchChallenge()">⚔️ Utwórz wyzwanie meczowe (0% marży)</button>
+                    <div id="pvpMatchConfirmBar" class="direct-confirm-bar mt-2" style="display:none;" aria-live="polite"></div>
                 </div>
 
                 <div class="card card-gold">
@@ -6678,20 +6864,21 @@
                     <div class="mt-3">
                         <label class="muted" style="font-size:0.74rem; font-weight:700;">Stawka pojedynku 15-min
                             (PLN):</label>
-                        <input type="number" id="pvpDuelStake" value="25" min="1" step="1" class="mt-2" />
+                        <input type="number" id="pvpDuelStake" value="25" min="1" step="1" class="mt-2" oninput="onPvpCreateInputChange('duel')" />
                     </div>
                     <div class="flex flex-wrap mt-2">
                         <button type="button" class="btn btn-secondary btn-sm"
-                            onclick="document.getElementById('pvpDuelStake').value=10">10 zł</button>
+                            onclick="document.getElementById('pvpDuelStake').value=10; onPvpCreateInputChange('duel');">10 zł</button>
                         <button type="button" class="btn btn-secondary btn-sm"
-                            onclick="document.getElementById('pvpDuelStake').value=25">25 zł</button>
+                            onclick="document.getElementById('pvpDuelStake').value=25; onPvpCreateInputChange('duel');">25 zł</button>
                         <button type="button" class="btn btn-secondary btn-sm"
-                            onclick="document.getElementById('pvpDuelStake').value=50">50 zł</button>
+                            onclick="document.getElementById('pvpDuelStake').value=50; onPvpCreateInputChange('duel');">50 zł</button>
                         <button type="button" class="btn btn-secondary btn-sm"
-                            onclick="document.getElementById('pvpDuelStake').value=100">100 zł</button>
+                            onclick="document.getElementById('pvpDuelStake').value=100; onPvpCreateInputChange('duel');">100 zł</button>
                     </div>
-                    <button type="button" class="btn btn-green mt-3" style="width:100%;"
+                    <button type="button" class="btn btn-green mt-3" style="width:100%;" data-dc-key="pvp:create:duel"
                         onclick="createPvpProfitDuel()">⏱️ Otwórz Pojedynek 15-minutowy</button>
+                    <div id="pvpDuelConfirmBar" class="direct-confirm-bar mt-2" style="display:none;" aria-live="polite"></div>
                 </div>
             </div>
 
@@ -7235,10 +7422,12 @@
                                 onclick="doubleBobjStake()">2×</button>
                         </div>
                         <div class="flex flex-wrap" style="gap:8px; margin-left:auto;">
-                            <button type="button" class="btn btn-secondary btn-sm" id="bobjRepeatBtn"
+                            <button type="button" class="btn btn-secondary btn-sm" id="bobjRepeatBtn" data-dc-key="bobj:repeat"
                                 onclick="repeatLastBobjBets()" disabled>🔁 Powtórz zakłady</button>
                         </div>
                     </div>
+
+                    <div id="bobjConfirmBar" class="direct-confirm-bar" style="display:none;" aria-live="polite"></div>
 
                     <!-- Pływający pasek odliczania dla telefonów po przewinięciu w dół do rynków -->
                     <div id="bobjMobileFloatingTimer" class="bobj-floating-timer" aria-live="polite">
@@ -7383,6 +7572,8 @@
                         <div class="roul-outside-grid" id="roulDozensGrid"></div>
                         <div class="roul-outside-grid-6" id="roulEvenMoneyGrid"></div>
                     </div>
+
+                    <div id="roulConfirmBar" class="direct-confirm-bar" style="display:none;" aria-live="polite"></div>
 
                     <div class="bobj-stake-bar">
                         <div class="flex flex-wrap" style="gap:7px;">
@@ -13506,6 +13697,7 @@
 
         function setTablesView(view) {
             if (!["standings", "cup", "darts", "nba", "outrights"].includes(view)) return;
+            if (activeTablesView !== view && typeof disarmDirectConfirm === "function") disarmDirectConfirm("outright", true);
             activeTablesView = view;
             renderTables();
         }
@@ -13911,43 +14103,375 @@
             });
         }
 
+        /* ---------- WSPÓLNY SYSTEM DWUETAPOWEGO POTWIERDZANIA ZAKŁADÓW BEZPOŚREDNICH ---------- */
+        const DIRECT_CONFIRM_ARM_GUARD_MS = 220;   // blokuje natychmiastowe zatwierdzenie przez podwójny lag-tap
+        const DIRECT_CONFIRM_TTL_MS = 15000;       // automatyczne wygaśnięcie niepotwierdzonego wyboru
+        const DIRECT_CONFIRM_COMMIT_LOCK_MS = 450; // debounce po wysłaniu zakładu
+
+        const directBetConfirm = {
+            key: "",
+            scope: "",
+            meta: null,
+            armedAt: 0,
+            expiresAt: 0,
+            expireTimer: null,
+            busyScopes: new Set(),
+            cooldownKeys: new Map() // key -> unblockAtMs
+        };
+
+        function isDirectConfirmArmed(key) {
+            return !!key && directBetConfirm.key === key && Date.now() < directBetConfirm.expiresAt;
+        }
+
+        function isDirectConfirmBusy(scope, key = "") {
+            if (scope && directBetConfirm.busyScopes.has(scope)) return true;
+            if (key) {
+                const until = directBetConfirm.cooldownKeys.get(key) || 0;
+                if (Date.now() < until) return true;
+            }
+            return false;
+        }
+
+        function syncDirectConfirmUIByScope(scope) {
+            if (scope === "outright" && typeof updateOutrightConfirmDOM === "function") updateOutrightConfirmDOM();
+            else if (scope === "bobj" && typeof updateBobjConfirmDOM === "function") updateBobjConfirmDOM();
+            else if (scope === "roul" && typeof updateRouletteConfirmDOM === "function") updateRouletteConfirmDOM();
+            else if (scope === "pvp") {
+                if (typeof updatePvpCreateConfirmDOM === "function") updatePvpCreateConfirmDOM();
+                if (typeof syncInlineDirectConfirmButtons === "function") syncInlineDirectConfirmButtons();
+            } else if (scope === "cashout" || scope === "shop") {
+                if (typeof syncInlineDirectConfirmButtons === "function") syncInlineDirectConfirmButtons();
+            }
+        }
+
+        function disarmDirectConfirm(scope = "", silent = false) {
+            if (scope && directBetConfirm.scope !== scope) return;
+            const prevScope = directBetConfirm.scope;
+            if (directBetConfirm.expireTimer) {
+                clearTimeout(directBetConfirm.expireTimer);
+                directBetConfirm.expireTimer = null;
+            }
+            directBetConfirm.key = "";
+            directBetConfirm.scope = "";
+            directBetConfirm.meta = null;
+            directBetConfirm.armedAt = 0;
+            directBetConfirm.expiresAt = 0;
+            if (!silent && prevScope) syncDirectConfirmUIByScope(prevScope);
+        }
+
+        function armOrCheckDirectConfirm(scope, key, meta) {
+            const now = Date.now();
+            if (isDirectConfirmBusy(scope, key)) return "BUSY";
+            if (directBetConfirm.key === key && now < directBetConfirm.expiresAt) {
+                if (now - directBetConfirm.armedAt < DIRECT_CONFIRM_ARM_GUARD_MS) {
+                    return "GUARDED";
+                }
+                return "COMMIT";
+            }
+            const prevScope = directBetConfirm.scope;
+            if (directBetConfirm.expireTimer) clearTimeout(directBetConfirm.expireTimer);
+            directBetConfirm.key = key;
+            directBetConfirm.scope = scope;
+            directBetConfirm.meta = meta;
+            directBetConfirm.armedAt = now;
+            directBetConfirm.expiresAt = now + DIRECT_CONFIRM_TTL_MS;
+            directBetConfirm.expireTimer = setTimeout(() => {
+                if (directBetConfirm.key === key) {
+                    const s = directBetConfirm.scope;
+                    disarmDirectConfirm(s, false);
+                }
+            }, DIRECT_CONFIRM_TTL_MS);
+            if (prevScope && prevScope !== scope) syncDirectConfirmUIByScope(prevScope);
+            syncDirectConfirmUIByScope(scope);
+            return "ARMED";
+        }
+
+        function runDirectConfirmCommit(scope, key, commitFn) {
+            if (isDirectConfirmBusy(scope, key)) return false;
+            directBetConfirm.busyScopes.add(scope);
+            directBetConfirm.cooldownKeys.set(key, Date.now() + DIRECT_CONFIRM_COMMIT_LOCK_MS);
+            syncDirectConfirmUIByScope(scope);
+            let ok = false;
+            try {
+                ok = !!commitFn();
+            } finally {
+                if (ok) {
+                    disarmDirectConfirm(scope, true);
+                }
+                setTimeout(() => {
+                    directBetConfirm.busyScopes.delete(scope);
+                    syncDirectConfirmUIByScope(scope);
+                }, DIRECT_CONFIRM_COMMIT_LOCK_MS);
+                syncDirectConfirmUIByScope(scope);
+            }
+            return ok;
+        }
+
+        function renderDirectConfirmBarEl(barId, cfg) {
+            const bar = document.getElementById(barId);
+            if (!bar) return;
+            if (!cfg) {
+                if (bar.style.display !== "none") bar.style.display = "none";
+                if (bar.dataset.sig) { bar.dataset.sig = ""; bar.innerHTML = ""; }
+                bar.classList.remove("is-busy", "is-invalid");
+                return;
+            }
+            bar.style.display = "flex";
+            bar.classList.toggle("is-busy", !!cfg.busy);
+            bar.classList.toggle("is-invalid", !!cfg.invalid);
+            const sig = [
+                cfg.key || "",
+                cfg.title || "",
+                cfg.sub ? 1 : 0,
+                cfg.warn || "",
+                cfg.confirmLabel || "Potwierdź",
+                cfg.busy ? 1 : 0,
+                cfg.invalid ? 1 : 0,
+                cfg.confirmFn || "",
+                cfg.cancelFn || ""
+            ].join("|");
+            if (bar.dataset.sig === sig) {
+                const subEl = bar.querySelector('[data-role="dc-sub"]');
+                if (subEl && subEl.textContent !== (cfg.sub || "")) {
+                    subEl.textContent = cfg.sub || "";
+                }
+                return;
+            }
+            bar.dataset.sig = sig;
+            bar.innerHTML = `
+                <div class="direct-confirm-info">
+                    <div class="direct-confirm-title">
+                        <span class="badge ${cfg.invalid ? "badge-red" : "badge-gold"}" style="font-size:0.64rem;">${cfg.busy ? "⏳ WYSYŁANIE" : cfg.invalid ? "⚠️ ZMIANA" : "POTWIERDŹ"}</span>
+                        <span>${esc(cfg.title || "")}</span>
+                    </div>
+                    ${cfg.sub ? `<div class="direct-confirm-sub" data-role="dc-sub">${esc(cfg.sub)}</div>` : ""}
+                    ${cfg.warn ? `<div class="direct-confirm-warn">${esc(cfg.warn)}</div>` : ""}
+                </div>
+                <div class="direct-confirm-actions">
+                    <button type="button" class="btn ${cfg.invalid ? "btn-secondary" : "btn-green"} btn-sm direct-confirm-btn" ${cfg.busy || cfg.invalid ? "disabled" : ""} onclick="${cfg.confirmFn}">
+                        ${cfg.busy ? "⏳ Wysyłanie..." : `✅ ${esc(cfg.confirmLabel || "Potwierdź")}`}
+                    </button>
+                    <button type="button" class="btn btn-secondary btn-sm direct-cancel-btn" ${cfg.busy ? "disabled" : ""} onclick="${cfg.cancelFn}">✕ Anuluj</button>
+                </div>`;
+        }
+
+        // Wyjście z potwierdzania klawiszem Escape (tylko jeśli żaden modal gry nie przejął zdarzenia)
+        document.addEventListener("keydown", e => {
+            if (e.key === "Escape" && directBetConfirm.key && !directBetConfirm.busyScopes.size) {
+                disarmDirectConfirm("", false);
+            }
+        });
+
+        function getOutrightStakeGrosze() {
+            const pln = parseFloat(document.getElementById("outrightStakeInput")?.value) || 0;
+            return Math.round(pln * 100);
+        }
+
+        function resolveOutrightMetaLive(meta) {
+            if (!meta) return { valid: false, reason: "Brak wybranego zakładu.", odds: 0, mktLabel: "" };
+            const stake = getOutrightStakeGrosze();
+            const vip = getVipConfig();
+            let stakeWarn = "";
+            if (stake < MIN_BET_GROSZE) stakeWarn = "Minimalna stawka zakładu długoterminowego to 1,00 zł.";
+            else if (stake > vip.maxBet) stakeWarn = `Limit stawki ${vip.label}: ${formatPLN(vip.maxBet)}`;
+            else if (stake > state.wallet.balance) stakeWarn = `Niewystarczające środki (saldo: ${formatPLN(state.wallet.balance)}).`;
+
+            if (meta.kind === "LEAGUE") {
+                const lg = state.leagueSys?.leagues?.[meta.leagueName];
+                if (!lg || Number(lg.edition) !== Number(meta.edition)) {
+                    return { valid: false, reason: "Sezon ligowy zmienił się — wybierz kurs ponownie.", odds: 0, stake, mktLabel: meta.mktLabel };
+                }
+                const rows = computeLeagueOutrightOdds(meta.leagueName);
+                const row = rows.find(r => r.team === meta.teamName);
+                if (!row) return { valid: false, reason: "Drużyna nie jest już dostępna na tym rynku.", odds: 0, stake, mktLabel: meta.mktLabel };
+                const liveOdds = meta.marketType === "CHAMPION" ? row.champOdd : meta.marketType === "TOP4" ? row.top4Odd : row.relOdd;
+                return { valid: true, stake, stakeWarn, odds: liveOdds, mktLabel: meta.mktLabel, edition: lg.edition, leagueName: meta.leagueName };
+            }
+            if (meta.kind === "CUP") {
+                const cup = state.aurumCup;
+                if (!cup || cup.completed || Number(cup.edition) !== Number(meta.edition)) {
+                    return { valid: false, reason: "Ta edycja Pucharu Aurum została już zamknięta.", odds: 0, stake, mktLabel: meta.mktLabel };
+                }
+                const data = computeCupOutrightOdds();
+                const row = data.rows.find(r => r.team === meta.teamName);
+                if (!row) return { valid: false, reason: "Ta drużyna nie gra już w Pucharze Aurum.", odds: 0, stake, mktLabel: meta.mktLabel };
+                if (meta.marketType === "CUP_FINALIST" && !data.finalistOpen) {
+                    return { valid: false, reason: "Rynek „Awans do finału” jest już zamknięty.", odds: 0, stake, mktLabel: meta.mktLabel };
+                }
+                const liveOdds = meta.marketType === "CUP_FINALIST" ? row.finalOdd : row.champOdd;
+                return { valid: true, stake, stakeWarn, odds: liveOdds, mktLabel: meta.mktLabel, edition: cup.edition, leagueName: CUP_OUTRIGHT_LEAGUE };
+            }
+            if (meta.kind === "SPORT") {
+                if (meta.leagueName === DARTS_OUTRIGHT_LEAGUE) {
+                    const data = computeDartsOutrightOdds();
+                    const row = data.rows.find(r => r.name === meta.teamName);
+                    if (!row || String(data.edition) !== String(meta.edition)) {
+                        return { valid: false, reason: "Ten zawodnik nie uczestniczy już w bieżącym turnieju.", odds: 0, stake, mktLabel: meta.mktLabel };
+                    }
+                    if (meta.marketType === "DART_FINALIST" && !data.finalistOpen) {
+                        return { valid: false, reason: "Rynek finalisty Darta jest już zamknięty.", odds: 0, stake, mktLabel: meta.mktLabel };
+                    }
+                    const liveOdds = meta.marketType === "DART_FINALIST" ? row.finalOdd : row.champOdd;
+                    return { valid: true, stake, stakeWarn, odds: liveOdds, mktLabel: meta.mktLabel, edition: data.edition, leagueName: DARTS_OUTRIGHT_LEAGUE };
+                }
+                if (meta.leagueName === NBA_OUTRIGHT_LEAGUE) {
+                    const data = computeNBAOutrightOdds();
+                    const row = data.rows.find(r => r.team === meta.teamName);
+                    if (!row || Number(data.edition) !== Number(meta.edition)) {
+                        return { valid: false, reason: "Zakłady na tę drużynę w tym sezonie NBA są niedostępne.", odds: 0, stake, mktLabel: meta.mktLabel };
+                    }
+                    if (meta.marketType === "NBA_PLAYOFFS" && !data.poOpen) {
+                        return { valid: false, reason: "Awans do Play-offs został już rozstrzygnięty!", odds: 0, stake, mktLabel: meta.mktLabel };
+                    }
+                    if (meta.marketType === "NBA_CONFERENCE" && !data.finalistOpen) {
+                        return { valid: false, reason: "Rynek zwycięzcy konferencji jest już zamknięty.", odds: 0, stake, mktLabel: meta.mktLabel };
+                    }
+                    const liveOdds = meta.marketType === "NBA_PLAYOFFS" ? row.playoffOdd : meta.marketType === "NBA_CONFERENCE" ? row.confOdd : row.champOdd;
+                    return { valid: true, stake, stakeWarn, odds: liveOdds, mktLabel: meta.mktLabel, edition: data.edition, leagueName: NBA_OUTRIGHT_LEAGUE };
+                }
+            }
+            return { valid: false, reason: "Nieznany rynek długoterminowy.", odds: 0, stake, mktLabel: meta.mktLabel };
+        }
+
+        function updateOutrightConfirmDOM() {
+            const armedKey = directBetConfirm.scope === "outright" ? directBetConfirm.key : "";
+            const busy = directBetConfirm.busyScopes.has("outright");
+            document.querySelectorAll("[data-out-key]").forEach(btn => {
+                const k = btn.getAttribute("data-out-key");
+                btn.classList.toggle("is-confirm-armed", !!armedKey && k === armedKey);
+                btn.classList.toggle("is-confirm-busy", busy && k === armedKey);
+            });
+            if (directBetConfirm.scope !== "outright" || !directBetConfirm.meta) {
+                renderDirectConfirmBarEl("outrightConfirmBar", null);
+                return;
+            }
+            const meta = directBetConfirm.meta;
+            const res = resolveOutrightMetaLive(meta);
+            if (!res.valid) {
+                renderDirectConfirmBarEl("outrightConfirmBar", {
+                    key: directBetConfirm.key,
+                    title: `${meta.teamName} · ${meta.mktLabel}`,
+                    sub: meta.leagueName,
+                    warn: res.reason,
+                    invalid: true,
+                    busy,
+                    confirmLabel: "Niedostępne",
+                    confirmFn: "confirmOutrightBet()",
+                    cancelFn: "cancelOutrightConfirm()"
+                });
+                return;
+            }
+            const pot = Math.min(Math.round(res.stake * res.odds), MAX_PAYOUT_CAP);
+            const oddChanged = Math.abs(res.odds - meta.seenOdd) >= 0.01;
+            const warn = res.stakeWarn || (oddChanged ? `Kurs zmienił się: @${meta.seenOdd.toFixed(2)} → @${res.odds.toFixed(2)}. Kliknij „Potwierdź”, aby zaakceptować.` : "");
+            renderDirectConfirmBarEl("outrightConfirmBar", {
+                key: directBetConfirm.key,
+                title: `${meta.teamName} · ${meta.mktLabel} (@${res.odds.toFixed(2)})`,
+                sub: `${meta.leagueName} #${String(res.edition).slice(-4)} · Stawka: ${formatPLN(res.stake)} · Ew. wygrana: ${formatPLN(pot)}`,
+                warn,
+                invalid: !!res.stakeWarn,
+                busy,
+                confirmLabel: `Potwierdź (${formatPLN(res.stake)})`,
+                confirmFn: "confirmOutrightBet()",
+                cancelFn: "cancelOutrightConfirm()"
+            });
+        }
+
+        function onOutrightStakeInput() {
+            if (directBetConfirm.scope === "outright") updateOutrightConfirmDOM();
+        }
+
+        function cancelOutrightConfirm() {
+            disarmDirectConfirm("outright", false);
+        }
+
+        function confirmOutrightBet() {
+            if (directBetConfirm.scope !== "outright" || !directBetConfirm.meta) return;
+            const meta = directBetConfirm.meta;
+            const key = directBetConfirm.key;
+            if (isDirectConfirmBusy("outright", key)) return;
+            if (Date.now() - directBetConfirm.armedAt < DIRECT_CONFIRM_ARM_GUARD_MS) return;
+
+            const res = resolveOutrightMetaLive(meta);
+            if (!res.valid) {
+                showToast(res.reason, "err");
+                disarmDirectConfirm("outright", false);
+                return;
+            }
+            if (res.stakeWarn) {
+                updateOutrightConfirmDOM();
+                return showToast(res.stakeWarn, "err");
+            }
+            // Jeśli kurs pogorszył się przed potwierdzeniem, zaktualizuj i poproś o ponowne kliknięcie
+            if (res.odds < meta.seenOdd - 0.009) {
+                meta.seenOdd = res.odds;
+                directBetConfirm.armedAt = Date.now();
+                directBetConfirm.expiresAt = Date.now() + DIRECT_CONFIRM_TTL_MS;
+                updateOutrightConfirmDOM();
+                return showToast(`Kurs spadł do @${res.odds.toFixed(2)} — potwierdź ponownie.`, "gold");
+            }
+
+            runDirectConfirmCommit("outright", key, () => {
+                const stake = res.stake;
+                const odds = res.odds;
+                const pot = Math.min(Math.round(stake * odds), MAX_PAYOUT_CAP);
+                if (stake > state.wallet.balance) {
+                    showToast("Niewystarczające środki w portfelu!", "err");
+                    return false;
+                }
+                const descPrefix = meta.kind === "CUP" ? `Outright ${CUP_OUTRIGHT_LEAGUE} #${res.edition}` : `Outright ${res.leagueName} #${String(res.edition).slice(-4)}`;
+                mutateWallet({
+                    delta: -stake,
+                    type: "OUTRIGHT_BET",
+                    desc: `${descPrefix}: ${meta.teamName} (${res.mktLabel}) @${odds.toFixed(2)}`,
+                    wagered: stake
+                });
+                if (!Array.isArray(state.outrightBets)) state.outrightBets = [];
+                state.outrightBets.unshift({
+                    id: uid("out"),
+                    league: res.leagueName,
+                    edition: res.edition,
+                    team: meta.teamName,
+                    marketType: meta.marketType,
+                    marketLabel: res.mktLabel,
+                    odds,
+                    stake,
+                    potentialPayout: pot,
+                    actualPayout: 0,
+                    status: "PENDING",
+                    createdAt: new Date().toISOString()
+                });
+                saveState(true);
+                const toastMsg = meta.kind === "CUP"
+                    ? `🏆 Postawiono zakład na Puchar Aurum: ${meta.teamName} (${res.mktLabel}) @${odds.toFixed(2)}!`
+                    : `📈 Postawiono zakład długoterminowy: ${meta.teamName} (${res.mktLabel}) @${odds.toFixed(2)}!`;
+                showToast(toastMsg, "ok");
+                renderAll();
+                return true;
+            });
+        }
+
+        function requestOutrightConfirm(key, meta) {
+            const check = resolveOutrightMetaLive(meta);
+            if (!check.valid) return showToast(check.reason, "err");
+            if (check.stakeWarn) return showToast(check.stakeWarn, "err");
+            meta.seenOdd = check.odds;
+            const action = armOrCheckDirectConfirm("outright", key, meta);
+            if (action === "COMMIT") {
+                confirmOutrightBet();
+            } else if (action === "ARMED") {
+                showToast(`Kliknij ponownie lub „Potwierdź”, aby postawić: ${meta.teamName} @${check.odds.toFixed(2)}`, "gold");
+            }
+        }
+
         function placeOutrightBet(leagueName, teamName, marketType, oddsVal) {
             const lg = state.leagueSys?.leagues?.[leagueName];
             if (!lg) return;
-            const pln = parseFloat(document.getElementById("outrightStakeInput")?.value) || 0;
-            const stake = Math.round(pln * 100);
-            const vip = getVipConfig();
-            if (stake < MIN_BET_GROSZE) return showToast("Minimalna stawka zakładu długoterminowego to 1,00 zł.", "err");
-            if (stake > vip.maxBet) return showToast(`Limit stawki ${vip.label}: ${formatPLN(vip.maxBet)}`, "err");
-            if (stake > state.wallet.balance) return showToast("Niewystarczające środki w portfelu!", "err");
-
             const mktLabel = marketType === "CHAMPION" ? "Mistrz ligi" : marketType === "TOP4" ? "Top 4 / Awans" : "Spadek z ligi";
-            const pot = Math.min(Math.round(stake * oddsVal), MAX_PAYOUT_CAP);
-            mutateWallet({
-                delta: -stake,
-                type: "OUTRIGHT_BET",
-                desc: `Outright ${leagueName} #${lg.edition}: ${teamName} (${mktLabel}) @${oddsVal.toFixed(2)}`,
-                wagered: stake
+            const key = `out:L:${leagueName}:${teamName}:${marketType}`;
+            requestOutrightConfirm(key, {
+                kind: "LEAGUE", leagueName, edition: lg.edition, teamName, marketType, mktLabel, seenOdd: Number(oddsVal) || 0
             });
-
-            if (!Array.isArray(state.outrightBets)) state.outrightBets = [];
-            state.outrightBets.unshift({
-                id: uid("out"),
-                league: leagueName,
-                edition: lg.edition,
-                team: teamName,
-                marketType,
-                marketLabel: mktLabel,
-                odds: oddsVal,
-                stake,
-                potentialPayout: pot,
-                actualPayout: 0,
-                status: "PENDING",
-                createdAt: new Date().toISOString()
-            });
-            saveState(true);
-            showToast(`📈 Postawiono zakład długoterminowy: ${teamName} (${mktLabel}) @${oddsVal.toFixed(2)}!`, "ok");
-            renderAll();
         }
 
         function settleOutrightBetsForSeason(leagueName, edition, champName, top4Arr, relArr) {
@@ -14108,56 +14632,16 @@
         }
 
         function placeSportOutrightBet(leagueName, edition, teamName, marketType) {
-            const pln = parseFloat(document.getElementById("outrightStakeInput")?.value) || 0;
-            const stake = Math.round(pln * 100);
-            const vip = getVipConfig();
-            if (stake < MIN_BET_GROSZE) return showToast("Minimalna stawka zakładu długoterminowego to 1,00 zł.", "err");
-            if (stake > vip.maxBet) return showToast(`Limit stawki ${vip.label}: ${formatPLN(vip.maxBet)}`, "err");
-            if (stake > state.wallet.balance) return showToast("Niewystarczające środki w portfelu!", "err");
-
-            let odds = 2.0, mktLabel = marketType;
+            let mktLabel = marketType;
             if (leagueName === DARTS_OUTRIGHT_LEAGUE) {
-                const data = computeDartsOutrightOdds();
-                const row = data.rows.find(r => r.name === teamName);
-                if (!row || String(data.edition) !== String(edition)) return showToast("Ten zawodnik nie uczestniczy już w bieżącym turnieju.", "err");
-                if (marketType === "DART_FINALIST" && !data.finalistOpen) return showToast("Rynek finalisty Darta jest już zamknięty.", "err");
-                odds = marketType === "DART_FINALIST" ? row.finalOdd : row.champOdd;
                 mktLabel = marketType === "DART_FINALIST" ? "Dotrze do finału Darta" : "Zwycięzca Aurum Masters";
             } else if (leagueName === NBA_OUTRIGHT_LEAGUE) {
-                const data = computeNBAOutrightOdds();
-                const row = data.rows.find(r => r.team === teamName);
-                if (!row || Number(data.edition) !== Number(edition)) return showToast("Zakłady na tę drużynę w tym sezonie NBA są niedostępne.", "err");
-                if (marketType === "NBA_PLAYOFFS" && !data.poOpen) return showToast("Awans do Play-offs został już rozstrzygnięty!", "err");
-                if (marketType === "NBA_CONFERENCE" && !data.finalistOpen) return showToast("Rynek zwycięzcy konferencji jest już zamknięty.", "err");
-                odds = marketType === "NBA_PLAYOFFS" ? row.playoffOdd : marketType === "NBA_CONFERENCE" ? row.confOdd : row.champOdd;
                 mktLabel = marketType === "NBA_PLAYOFFS" ? "Awans do Play-offs TOP 8" : marketType === "NBA_CONFERENCE" ? "Zwycięzca Konferencji (Finał NBA)" : "Mistrz NBA";
             } else return;
-
-            const pot = Math.min(Math.round(stake * odds), MAX_PAYOUT_CAP);
-            mutateWallet({
-                delta: -stake,
-                type: "OUTRIGHT_BET",
-                desc: `Outright ${leagueName} #${String(edition).slice(-4)}: ${teamName} (${mktLabel}) @${odds.toFixed(2)}`,
-                wagered: stake
+            const key = `out:S:${leagueName}:${edition}:${teamName}:${marketType}`;
+            requestOutrightConfirm(key, {
+                kind: "SPORT", leagueName, edition, teamName, marketType, mktLabel, seenOdd: 0
             });
-            if (!Array.isArray(state.outrightBets)) state.outrightBets = [];
-            state.outrightBets.unshift({
-                id: uid("out"),
-                league: leagueName,
-                edition,
-                team: teamName,
-                marketType,
-                marketLabel: mktLabel,
-                odds,
-                stake,
-                potentialPayout: pot,
-                actualPayout: 0,
-                status: "PENDING",
-                createdAt: new Date().toISOString()
-            });
-            saveState(true);
-            showToast(`📈 Postawiono Outright: ${teamName} (${mktLabel}) @${odds.toFixed(2)}!`, "ok");
-            renderAll();
         }
 
         function settleDartsOutrightBets() {
@@ -14303,44 +14787,11 @@
         function placeCupOutrightBet(teamName, marketType, oddsVal) {
             const cup = state.aurumCup;
             if (!cup || cup.completed) return showToast("Ta edycja Pucharu Aurum jest już rozstrzygnięta.", "err");
-            const data = computeCupOutrightOdds();
-            const row = data.rows.find(r => r.team === teamName);
-            if (!row) return showToast("Ta drużyna nie gra już w Pucharze Aurum.", "err");
-            if (marketType === "CUP_FINALIST" && !data.finalistOpen) return showToast("Rynek „Awans do finału” jest już zamknięty.", "err");
-            const odds = marketType === "CUP_FINALIST" ? row.finalOdd : row.champOdd; // zawsze aktualny kurs z silnika
-            const pln = parseFloat(document.getElementById("outrightStakeInput")?.value) || 0;
-            const stake = Math.round(pln * 100);
-            const vip = getVipConfig();
-            if (stake < MIN_BET_GROSZE) return showToast("Minimalna stawka zakładu długoterminowego to 1,00 zł.", "err");
-            if (stake > vip.maxBet) return showToast(`Limit stawki ${vip.label}: ${formatPLN(vip.maxBet)}`, "err");
-            if (stake > state.wallet.balance) return showToast("Niewystarczające środki w portfelu!", "err");
-
             const mktLabel = marketType === "CUP_FINALIST" ? "Awans do finału Pucharu" : "Zdobywca Pucharu Aurum";
-            const pot = Math.min(Math.round(stake * odds), MAX_PAYOUT_CAP);
-            mutateWallet({
-                delta: -stake,
-                type: "OUTRIGHT_BET",
-                desc: `Outright ${CUP_OUTRIGHT_LEAGUE} #${cup.edition}: ${teamName} (${mktLabel}) @${odds.toFixed(2)}`,
-                wagered: stake
+            const key = `out:C:${cup.edition}:${teamName}:${marketType}`;
+            requestOutrightConfirm(key, {
+                kind: "CUP", leagueName: CUP_OUTRIGHT_LEAGUE, edition: cup.edition, teamName, marketType, mktLabel, seenOdd: Number(oddsVal) || 0
             });
-            if (!Array.isArray(state.outrightBets)) state.outrightBets = [];
-            state.outrightBets.unshift({
-                id: uid("out"),
-                league: CUP_OUTRIGHT_LEAGUE,
-                edition: cup.edition,
-                team: teamName,
-                marketType,
-                marketLabel: mktLabel,
-                odds,
-                stake,
-                potentialPayout: pot,
-                actualPayout: 0,
-                status: "PENDING",
-                createdAt: new Date().toISOString()
-            });
-            saveState(true);
-            showToast(`🏆 Postawiono zakład na Puchar Aurum: ${teamName} (${mktLabel}) @${odds.toFixed(2)}!`, "ok");
-            renderAll();
         }
 
         function settleCupOutrightBets() {
@@ -14639,6 +15090,7 @@
         }
 
         function navigate(tab) {
+            if (currentTab !== tab && typeof disarmDirectConfirm === "function") disarmDirectConfirm("", true);
             currentTab = tab;
             if (["sportsbook", "darts", "basketball"].includes(tab)) mountSharedSportBetSlip(tab);
             document.querySelectorAll(".page-section").forEach(s => s.classList.remove("active"));
@@ -14727,6 +15179,55 @@
                 aurumScrollGuardUntil = Date.now() + 700;
             }
         }, true);
+
+        // Lekki bezpiecznik blokujący przypadkowy pinch-zoom i double-tap zoom na mobile (iOS Safari + Android/Chrome)
+        // bez blokowania pionowego/poziomego przewijania, pól tekstowych oraz szybkich dwuklików na przyciskach!
+        (function installMobileZoomGuard() {
+            const preventIfCancelable = e => {
+                if (e && e.cancelable) e.preventDefault();
+            };
+            document.addEventListener("gesturestart", preventIfCancelable, { passive: false });
+            document.addEventListener("gesturechange", preventIfCancelable, { passive: false });
+            document.addEventListener("gestureend", preventIfCancelable, { passive: false });
+            document.addEventListener("touchmove", e => {
+                if (e.touches && e.touches.length > 1 && e.cancelable) e.preventDefault();
+            }, { passive: false });
+
+            let lastTapAt = 0, lastTapX = 0, lastTapY = 0;
+            let startX = 0, startY = 0, moved = false, multiTouch = false;
+            document.addEventListener("touchstart", e => {
+                if (!e.touches || e.touches.length > 1) { multiTouch = true; return; }
+                multiTouch = false;
+                moved = false;
+                startX = e.touches[0].clientX;
+                startY = e.touches[0].clientY;
+            }, { passive: true });
+            document.addEventListener("touchmove", e => {
+                if (!e.touches || e.touches.length !== 1) { multiTouch = true; return; }
+                if (Math.hypot(e.touches[0].clientX - startX, e.touches[0].clientY - startY) > 12) moved = true;
+            }, { passive: true });
+            document.addEventListener("touchend", e => {
+                if (multiTouch || moved || !e.changedTouches || e.changedTouches.length !== 1 || (e.touches && e.touches.length > 0)) {
+                    lastTapAt = 0;
+                    return;
+                }
+                const target = e.target && e.target.nodeType === 1 ? e.target : e.target?.parentElement;
+                // Pola tekstowe, canvas oraz przyciski/linki obsługują natywny touch-action: manipulation (bez blokowania zdarzeń click!)
+                if (!target || target.closest('input, textarea, select, [contenteditable="true"], canvas, button, a, [role="button"], [onclick], .odd-btn, .bobj-mkt-btn, .roul-cell')) {
+                    lastTapAt = 0;
+                    return;
+                }
+                const now = Date.now();
+                const tx = e.changedTouches[0].clientX;
+                const ty = e.changedTouches[0].clientY;
+                if (now - lastTapAt < 320 && Math.hypot(tx - lastTapX, ty - lastTapY) < 30 && e.cancelable) {
+                    e.preventDefault();
+                }
+                lastTapAt = now;
+                lastTapX = tx;
+                lastTapY = ty;
+            }, { passive: false });
+        })();
         function captureContainerScrolls(root) {
             const snap = [];
             if (!root) return snap;
@@ -15467,6 +15968,9 @@
 
         function switchCasinoGame(game) {
             if (!["slot", "chicken", "chests", "blackjack", "roulette"].includes(game)) return;
+            if (activeCasinoGame !== game && typeof disarmDirectConfirm === "function") {
+                if (directBetConfirm.scope === "bobj" || directBetConfirm.scope === "roul") disarmDirectConfirm(directBetConfirm.scope, true);
+            }
             activeCasinoGame = game;
             if (game !== "slot") slotAutoLeft = 0;
             if (game === "blackjack") startBobjEngine();
@@ -17203,6 +17707,7 @@
             const inp = document.getElementById("bobjStakeInput");
             if (inp) inp.value = (gr / 100).toFixed(gr % 100 === 0 ? 0 : 2);
             updateBobjChipButtonsDOM();
+            if (directBetConfirm.scope === "bobj") updateBobjConfirmDOM();
         }
 
         function onBobjStakeInput() {
@@ -17210,6 +17715,7 @@
             const val = Math.max(0, Math.round((parseFloat(inp?.value) || 0) * 100));
             if (val >= MIN_BET_GROSZE) bjState.chipStakeGrosze = val;
             updateBobjChipButtonsDOM();
+            if (directBetConfirm.scope === "bobj") updateBobjConfirmDOM();
         }
 
         function doubleBobjStake() {
@@ -17219,34 +17725,41 @@
             const inp = document.getElementById("bobjStakeInput");
             if (inp) inp.value = (next / 100).toFixed(next % 100 === 0 ? 0 : 2);
             updateBobjChipButtonsDOM();
+            if (directBetConfirm.scope === "bobj") updateBobjConfirmDOM();
         }
 
-        function placeBobjMarketBet(marketKey, customStakeGrosze = null) {
+        function getBobjStakeFromInputGrosze() {
+            const inp = document.getElementById("bobjStakeInput");
+            return Math.max(0, Math.round((parseFloat(inp?.value) || (bjState.chipStakeGrosze / 100)) * 100));
+        }
+
+        function _commitBobjMarketBet(marketKey, customStakeGrosze = null, skipRender = false) {
             syncBobjSharedStateToClock(Date.now());
             if (bjState.phase !== "PRE_BET" && bjState.phase !== "LIVE_BET") {
-                return showToast("Zakłady w tej rundzie są już zamknięte — poczekaj chwilę na następną rundę.", "err");
+                showToast("Zakłady w tej rundzie są już zamknięte — poczekaj chwilę na następną rundę.", "err");
+                return false;
             }
             const def = BOBJ_MARKETS_DEF.find(d => d.key === marketKey);
             const mkt = bjState.markets[marketKey];
             if (!def || !mkt || mkt.locked || !mkt.odd) {
-                return showToast("Ten rynek jest obecnie zablokowany.", "err");
+                showToast("Ten rynek jest obecnie zablokowany.", "err");
+                return false;
             }
-
-            const inp = document.getElementById("bobjStakeInput");
-            const stake = customStakeGrosze !== null
-                ? customStakeGrosze
-                : Math.max(0, Math.round((parseFloat(inp?.value) || (bjState.chipStakeGrosze / 100)) * 100));
-
-            if (stake < MIN_BET_GROSZE) return showToast("Minimalna stawka zakładu to 1,00 zł.", "err");
-
+            const stake = customStakeGrosze !== null ? customStakeGrosze : getBobjStakeFromInputGrosze();
+            if (stake < MIN_BET_GROSZE) {
+                showToast("Minimalna stawka zakładu to 1,00 zł.", "err");
+                return false;
+            }
             const vip = getVipConfig();
             const curRoundBets = bjState.allBets.filter(b => b.roundNo === bjState.roundNo);
             const alreadyStakedInRound = curRoundBets.reduce((s, b) => s + b.stake, 0);
             if (alreadyStakedInRound + stake > vip.maxBet) {
-                return showToast(`Łączna stawka w jednej rundzie nie może przekroczyć limitu ${vip.label} (${formatPLN(vip.maxBet)}).`, "err");
+                showToast(`Łączna stawka w jednej rundzie nie może przekroczyć limitu ${vip.label} (${formatPLN(vip.maxBet)}).`, "err");
+                return false;
             }
             if (stake > state.wallet.balance) {
-                return showToast("Niewystarczające środki w portfelu!", "err");
+                showToast("Niewystarczające środki w portfelu!", "err");
+                return false;
             }
 
             const phaseTag = bjState.phase === "PRE_BET" ? "Faza 1" : "Faza 2 LIVE";
@@ -17272,20 +17785,215 @@
             bjState.bets = bjState.allBets.filter(b => b.roundNo === bjState.roundNo);
             bjState.active = true;
 
-            // Zapamiętaj szablon do przycisku "Powtórz zakłady"
             const tplMap = new Map();
             for (const b of bjState.bets) {
                 tplMap.set(b.marketKey, (tplMap.get(b.marketKey) || 0) + b.stake);
             }
             bjState.lastRoundTemplate = [...tplMap.entries()].map(([mk, st]) => ({ marketKey: mk, stake: st }));
 
-            window.AurumSFX?.step();
-            saveState(true);
-            renderNavbar();
-            renderBlackjack();
+            if (!skipRender) {
+                window.AurumSFX?.step();
+                saveState(true);
+                renderNavbar();
+                renderBlackjack();
+            }
+            return true;
+        }
+
+        function updateBobjConfirmDOM() {
+            const armedKey = directBetConfirm.scope === "bobj" ? directBetConfirm.key : "";
+            const busy = directBetConfirm.busyScopes.has("bobj");
+            document.querySelectorAll("button[data-bobj-mkt]").forEach(btn => {
+                const mk = `bobj:${btn.getAttribute("data-bobj-mkt")}`;
+                btn.classList.toggle("is-confirm-armed", !!armedKey && mk === armedKey);
+                btn.classList.toggle("is-confirm-busy", busy && mk === armedKey);
+            });
+            const repBtn = document.getElementById("bobjRepeatBtn");
+            if (repBtn) {
+                repBtn.classList.toggle("is-confirm-armed", armedKey === "bobj:repeat");
+                repBtn.classList.toggle("is-confirm-busy", busy && armedKey === "bobj:repeat");
+            }
+
+            if (directBetConfirm.scope !== "bobj" || !directBetConfirm.meta) {
+                renderDirectConfirmBarEl("bobjConfirmBar", null);
+                return;
+            }
+            const meta = directBetConfirm.meta;
+            const bettingOpen = bjState.phase === "PRE_BET" || bjState.phase === "LIVE_BET";
+            if (!bettingOpen || bjState.roundNo !== meta.roundNo) {
+                disarmDirectConfirm("bobj", true);
+                renderDirectConfirmBarEl("bobjConfirmBar", null);
+                showToast("⏰ Runda Blackjack została zamknięta — wybór anulowany.", "gold");
+                return;
+            }
+
+            const vip = getVipConfig();
+            const curStaked = bjState.allBets.filter(b => b.roundNo === bjState.roundNo).reduce((s, b) => s + b.stake, 0);
+
+            if (meta.kind === "REPEAT") {
+                const playable = bjState.lastRoundTemplate.filter(it => {
+                    const m = bjState.markets[it.marketKey];
+                    return m && !m.locked && m.odd;
+                });
+                if (!playable.length) {
+                    disarmDirectConfirm("bobj", true);
+                    renderDirectConfirmBarEl("bobjConfirmBar", null);
+                    showToast("⏰ Rynki z poprzedniej rundy zostały zablokowane.", "gold");
+                    return;
+                }
+                const totalNeeded = playable.reduce((s, x) => s + x.stake, 0);
+                let warn = "";
+                if (curStaked + totalNeeded > vip.maxBet) warn = `Przekroczono limit rundy ${vip.label} (${formatPLN(vip.maxBet)}).`;
+                else if (totalNeeded > state.wallet.balance) warn = `Za mało środków (saldo: ${formatPLN(state.wallet.balance)}).`;
+                renderDirectConfirmBarEl("bobjConfirmBar", {
+                    key: directBetConfirm.key,
+                    title: `Powtórz zakłady (${playable.length} rynk.) · Łącznie ${formatPLN(totalNeeded)}`,
+                    sub: `Runda #${bjState.roundNo} · ${bjState.phase === "PRE_BET" ? "Faza 1" : "Faza 2 LIVE"}`,
+                    warn,
+                    invalid: !!warn,
+                    busy,
+                    confirmLabel: `Potwierdź (${formatPLN(totalNeeded)})`,
+                    confirmFn: "confirmBobjBet()",
+                    cancelFn: "cancelBobjConfirm()"
+                });
+                return;
+            }
+
+            const def = BOBJ_MARKETS_DEF.find(d => d.key === meta.marketKey);
+            const mkt = bjState.markets[meta.marketKey];
+            if (!def || !mkt || mkt.locked || !mkt.odd) {
+                disarmDirectConfirm("bobj", true);
+                renderDirectConfirmBarEl("bobjConfirmBar", null);
+                showToast(`🔒 Rynek „${def?.label || meta.marketKey}” został zablokowany.`, "gold");
+                return;
+            }
+            const stake = getBobjStakeFromInputGrosze();
+            const pot = Math.min(Math.round(stake * mkt.odd), MAX_PAYOUT_CAP);
+            let warn = "";
+            if (stake < MIN_BET_GROSZE) warn = "Minimalna stawka zakładu to 1,00 zł.";
+            else if (curStaked + stake > vip.maxBet) warn = `Limit rundy ${vip.label}: ${formatPLN(vip.maxBet)}.`;
+            else if (stake > state.wallet.balance) warn = `Niewystarczające środki (saldo: ${formatPLN(state.wallet.balance)}).`;
+            else if (Math.abs(mkt.odd - meta.seenOdd) >= 0.01) warn = `Kurs zmienił się: @${meta.seenOdd.toFixed(2)} → @${mkt.odd.toFixed(2)}.`;
+            renderDirectConfirmBarEl("bobjConfirmBar", {
+                key: directBetConfirm.key,
+                title: `${def.label} (@${mkt.odd.toFixed(2)})`,
+                sub: `Runda #${bjState.roundNo} · ${bjState.phase === "PRE_BET" ? "Faza 1" : "Faza 2 LIVE"} · Stawka: ${formatPLN(stake)} · Ew. zwrot: ${formatPLN(pot)}`,
+                warn,
+                invalid: stake < MIN_BET_GROSZE || curStaked + stake > vip.maxBet || stake > state.wallet.balance,
+                busy,
+                confirmLabel: `Potwierdź (${formatPLN(stake)})`,
+                confirmFn: "confirmBobjBet()",
+                cancelFn: "cancelBobjConfirm()"
+            });
+        }
+
+        function cancelBobjConfirm() {
+            disarmDirectConfirm("bobj", false);
+        }
+
+        function confirmBobjBet() {
+            if (directBetConfirm.scope !== "bobj" || !directBetConfirm.meta) return;
+            const meta = directBetConfirm.meta;
+            const key = directBetConfirm.key;
+            if (isDirectConfirmBusy("bobj", key)) return;
+            if (Date.now() - directBetConfirm.armedAt < DIRECT_CONFIRM_ARM_GUARD_MS) return;
+
+            syncBobjSharedStateToClock(Date.now());
+            if ((bjState.phase !== "PRE_BET" && bjState.phase !== "LIVE_BET") || bjState.roundNo !== meta.roundNo) {
+                disarmDirectConfirm("bobj", false);
+                return showToast("Zakłady w tej rundzie są już zamknięte — poczekaj na kolejną.", "err");
+            }
+
+            if (meta.kind === "REPEAT") {
+                const playableItems = bjState.lastRoundTemplate.filter(it => {
+                    const m = bjState.markets[it.marketKey];
+                    return m && !m.locked && m.odd;
+                });
+                if (!playableItems.length) {
+                    disarmDirectConfirm("bobj", false);
+                    return showToast("Rynki z poprzedniej rundy są w tej fazie zablokowane.", "err");
+                }
+                const totalNeeded = playableItems.reduce((s, x) => s + x.stake, 0);
+                const vip = getVipConfig();
+                const curStaked = bjState.allBets.filter(b => b.roundNo === bjState.roundNo).reduce((s, b) => s + b.stake, 0);
+                if (curStaked + totalNeeded > vip.maxBet) {
+                    updateBobjConfirmDOM();
+                    return showToast(`Przekroczono limit stawki rundy ${vip.label} (${formatPLN(vip.maxBet)}).`, "err");
+                }
+                if (totalNeeded > state.wallet.balance) {
+                    updateBobjConfirmDOM();
+                    return showToast("Za mało środków na powtórzenie poprzednich zakładów.", "err");
+                }
+                runDirectConfirmCommit("bobj", key, () => {
+                    let placedCount = 0;
+                    for (const it of playableItems) {
+                        if (_commitBobjMarketBet(it.marketKey, it.stake, true)) placedCount++;
+                    }
+                    if (placedCount > 0) {
+                        window.AurumSFX?.step();
+                        saveState(true);
+                        renderNavbar();
+                        renderBlackjack();
+                        showToast(`🔁 Powtórzono zakłady (${placedCount} rynk.)!`, "ok");
+                        return true;
+                    }
+                    return false;
+                });
+                return;
+            }
+
+            const mkt = bjState.markets[meta.marketKey];
+            if (!mkt || mkt.locked || !mkt.odd) {
+                disarmDirectConfirm("bobj", false);
+                return showToast("Ten rynek jest obecnie zablokowany.", "err");
+            }
+            // Jeśli kurs spadł podczas czekania na potwierdzenie, poproś o ponowne kliknięcie po aktualnym kursie
+            if (mkt.odd < meta.seenOdd - 0.009) {
+                meta.seenOdd = mkt.odd;
+                directBetConfirm.armedAt = Date.now();
+                directBetConfirm.expiresAt = Date.now() + DIRECT_CONFIRM_TTL_MS;
+                updateBobjConfirmDOM();
+                return showToast(`Kurs spadł do @${mkt.odd.toFixed(2)} — potwierdź ponownie.`, "gold");
+            }
+
+            runDirectConfirmCommit("bobj", key, () => _commitBobjMarketBet(meta.marketKey, null, false));
+        }
+
+        function placeBobjMarketBet(marketKey, customStakeGrosze = null) {
+            if (customStakeGrosze !== null) return _commitBobjMarketBet(marketKey, customStakeGrosze, false);
+            syncBobjSharedStateToClock(Date.now());
+            if (bjState.phase !== "PRE_BET" && bjState.phase !== "LIVE_BET") {
+                return showToast("Zakłady w tej rundzie są już zamknięte — poczekaj chwilę na następną rundę.", "err");
+            }
+            const def = BOBJ_MARKETS_DEF.find(d => d.key === marketKey);
+            const mkt = bjState.markets[marketKey];
+            if (!def || !mkt || mkt.locked || !mkt.odd) {
+                return showToast("Ten rynek jest obecnie zablokowany.", "err");
+            }
+            const stake = getBobjStakeFromInputGrosze();
+            if (stake < MIN_BET_GROSZE) return showToast("Minimalna stawka zakładu to 1,00 zł.", "err");
+            const vip = getVipConfig();
+            const curStaked = bjState.allBets.filter(b => b.roundNo === bjState.roundNo).reduce((s, b) => s + b.stake, 0);
+            if (curStaked + stake > vip.maxBet) {
+                return showToast(`Łączna stawka w jednej rundzie nie może przekroczyć limitu ${vip.label} (${formatPLN(vip.maxBet)}).`, "err");
+            }
+            if (stake > state.wallet.balance) return showToast("Niewystarczające środki w portfelu!", "err");
+
+            const key = `bobj:${marketKey}`;
+            const action = armOrCheckDirectConfirm("bobj", key, {
+                kind: "MARKET",
+                roundNo: bjState.roundNo,
+                marketKey,
+                seenOdd: mkt.odd
+            });
+            if (action === "COMMIT") confirmBobjBet();
+            else if (action === "ARMED") {
+                showToast(`Kliknij ponownie lub „Potwierdź”: ${def.label} @${mkt.odd.toFixed(2)} (${formatPLN(stake)})`, "gold");
+            }
         }
 
         function repeatLastBobjBets() {
+            syncBobjSharedStateToClock(Date.now());
             if (bjState.phase !== "PRE_BET" && bjState.phase !== "LIVE_BET") {
                 return showToast("Powtórzenie zakładów jest możliwe tylko podczas otwartej fazy obstawiania.", "err");
             }
@@ -17301,7 +18009,7 @@
 
             const totalNeeded = playableItems.reduce((s, x) => s + x.stake, 0);
             const vip = getVipConfig();
-            const curStaked = bjState.bets.reduce((s, b) => s + b.stake, 0);
+            const curStaked = bjState.allBets.filter(b => b.roundNo === bjState.roundNo).reduce((s, b) => s + b.stake, 0);
             if (curStaked + totalNeeded > vip.maxBet) {
                 return showToast(`Przekroczono limit stawki rundy ${vip.label} (${formatPLN(vip.maxBet)}).`, "err");
             }
@@ -17309,9 +18017,13 @@
                 return showToast("Za mało środków na powtórzenie poprzednich zakładów.", "err");
             }
 
-            for (const it of playableItems) {
-                placeBobjMarketBet(it.marketKey, it.stake);
-            }
+            const action = armOrCheckDirectConfirm("bobj", "bobj:repeat", {
+                kind: "REPEAT",
+                roundNo: bjState.roundNo,
+                count: playableItems.length,
+                totalStake: totalNeeded
+            });
+            if (action === "COMMIT") confirmBobjBet();
         }
 
         function renderPlayingCardHTML(card) {
@@ -17331,6 +18043,7 @@
 
             const btnHTML = def => `
               <button type="button" class="bobj-mkt-btn" data-bobj-mkt="${def.key}" onclick="placeBobjMarketBet('${def.key}')">
+                <span class="bobj-confirm-badge">POTWIERDŹ</span>
                 <span class="bobj-mkt-name">${esc(def.label)}</span>
                 <span class="bobj-mkt-odd" data-role="odd-txt">—</span>
                 <span class="bobj-my-stake-pill" data-role="my-stake" style="display:none;"></span>
@@ -17725,6 +18438,7 @@
                     listEl.dataset.sig = betsSig;
                 }
             }
+            if (typeof updateBobjConfirmDOM === "function") updateBobjConfirmDOM();
         }
 
         /* ---------- 8E. RULETKA EUROPEJSKA LIVE · WYPŁATY PO REBALANSIE (RTP OK. 87,6%) ---------- */
@@ -17784,6 +18498,97 @@
             document.querySelectorAll("[data-roul-chip]").forEach(b => {
                 b.classList.toggle("active-chip", Number(b.getAttribute("data-roul-chip")) === roulState.chipGrosze);
             });
+            if (directBetConfirm.scope === "roul") updateRouletteConfirmDOM();
+        }
+
+        function updateRouletteConfirmDOM() {
+            const clk = getRouletteClockState();
+            const armedKey = directBetConfirm.scope === "roul" ? directBetConfirm.key : "";
+            const busy = directBetConfirm.busyScopes.has("roul");
+            document.querySelectorAll("[data-roul-key]").forEach(btn => {
+                const rk = `roul:${btn.getAttribute("data-roul-key")}`;
+                btn.classList.toggle("is-confirm-armed", !!armedKey && rk === armedKey);
+                btn.classList.toggle("is-confirm-busy", busy && rk === armedKey);
+            });
+
+            if (directBetConfirm.scope !== "roul" || !directBetConfirm.meta) {
+                renderDirectConfirmBarEl("roulConfirmBar", null);
+                return;
+            }
+            const meta = directBetConfirm.meta;
+            if (clk.phase !== "BETTING" || clk.roundId !== meta.roundId) {
+                disarmDirectConfirm("roul", true);
+                renderDirectConfirmBarEl("roulConfirmBar", null);
+                showToast("⏰ Obstawianie w tej rundzie Ruletki zostało zamknięte — wybór anulowany.", "gold");
+                return;
+            }
+            const stake = roulState.chipGrosze;
+            const vip = getVipConfig();
+            const curRoundStake = roulState.bets.filter(b => b.roundId === clk.roundId).reduce((s, b) => s + b.stake, 0);
+            const pot = Math.min(Math.round(stake * meta.mult), MAX_PAYOUT_CAP);
+            let warn = "";
+            if (curRoundStake + stake > vip.maxBet) warn = `Limit stawki w rundzie ${vip.label}: ${formatPLN(vip.maxBet)}.`;
+            else if (stake > state.wallet.balance) warn = `Niewystarczające środki (saldo: ${formatPLN(state.wallet.balance)}).`;
+
+            renderDirectConfirmBarEl("roulConfirmBar", {
+                key: directBetConfirm.key,
+                title: `${meta.label} (×${meta.mult})`,
+                sub: `Runda UTC #${clk.roundId} (${clk.remSec}s) · Żeton: ${formatPLN(stake)} · Ew. wygrana: ${formatPLN(pot)}`,
+                warn,
+                invalid: !!warn,
+                busy,
+                confirmLabel: `Potwierdź (${formatPLN(stake)})`,
+                confirmFn: "confirmRouletteBet()",
+                cancelFn: "cancelRouletteConfirm()"
+            });
+        }
+
+        function cancelRouletteConfirm() {
+            disarmDirectConfirm("roul", false);
+        }
+
+        function confirmRouletteBet() {
+            if (directBetConfirm.scope !== "roul" || !directBetConfirm.meta) return;
+            const meta = directBetConfirm.meta;
+            const key = directBetConfirm.key;
+            if (isDirectConfirmBusy("roul", key)) return;
+            if (Date.now() - directBetConfirm.armedAt < DIRECT_CONFIRM_ARM_GUARD_MS) return;
+
+            const clk = getRouletteClockState();
+            if (clk.phase !== "BETTING" || clk.roundId !== meta.roundId) {
+                disarmDirectConfirm("roul", false);
+                return showToast("Obstawianie w tej rundzie Ruletki zostało zamknięte — poczekaj na kolejną rundę!", "err");
+            }
+            const stake = roulState.chipGrosze;
+            const vip = getVipConfig();
+            const curRoundStake = roulState.bets.filter(b => b.roundId === clk.roundId).reduce((s, b) => s + b.stake, 0);
+            if (curRoundStake + stake > vip.maxBet) {
+                updateRouletteConfirmDOM();
+                return showToast(`Limit stawki w rundzie ${vip.label}: ${formatPLN(vip.maxBet)}`, "err");
+            }
+            if (stake > state.wallet.balance) {
+                updateRouletteConfirmDOM();
+                return showToast("Niewystarczające środki w portfelu!", "err");
+            }
+
+            runDirectConfirmCommit("roul", key, () => {
+                if (stake > state.wallet.balance) {
+                    showToast("Niewystarczające środki w portfelu!", "err");
+                    return false;
+                }
+                mutateWallet({
+                    delta: -stake,
+                    type: "ROULETTE_BET",
+                    desc: `Ruletka LIVE #${clk.roundId} — ${meta.label} (×${meta.mult})`,
+                    wagered: stake
+                });
+                roulState.bets.push({ id: uid("rb"), roundId: clk.roundId, type: meta.type, val: meta.val, label: meta.label, mult: meta.mult, stake });
+                window.AurumSFX?.step();
+                saveState(true);
+                renderNavbar();
+                renderRoulette();
+                return true;
+            });
         }
 
         function placeRouletteBet(type, val, label, mult) {
@@ -17799,17 +18604,14 @@
             }
             if (stake > state.wallet.balance) return showToast("Niewystarczające środki w portfelu!", "err");
 
-            mutateWallet({
-                delta: -stake,
-                type: "ROULETTE_BET",
-                desc: `Ruletka LIVE #${clk.roundId} — ${label} (×${mult})`,
-                wagered: stake
+            const key = `roul:${type}:${val}`;
+            const action = armOrCheckDirectConfirm("roul", key, {
+                roundId: clk.roundId, type, val, label, mult
             });
-            roulState.bets.push({ id: uid("rb"), roundId: clk.roundId, type, val, label, mult, stake });
-            window.AurumSFX?.step();
-            saveState(true);
-            renderNavbar();
-            renderRoulette();
+            if (action === "COMMIT") confirmRouletteBet();
+            else if (action === "ARMED") {
+                showToast(`Kliknij ponownie lub „Potwierdź”: ${label} (${formatPLN(stake)})`, "gold");
+            }
         }
 
         function evalRouletteBetWin(b, num) {
@@ -18043,6 +18845,7 @@
                 btn.classList.toggle("has-chip", stakedKeys.has(key));
                 btn.classList.toggle("is-winner", clk.phase === "RESULT" && key === `NUM:${winNum}`);
             });
+            if (typeof updateRouletteConfirmDOM === "function") updateRouletteConfirmDOM();
         }
 
         /* =========================================================================
@@ -20657,8 +21460,8 @@
                 ? `<button type="button" class="btn btn-secondary btn-sm" onclick="openShopPreview('${kind}','${item.id}')" aria-label="Podgląd: ${esc(item.label)}" title="Podgląd na profilu i w rankingu">👁️ Podgląd</button>`
                 : "";
             return `<div class="flex flex-wrap" style="gap:6px;">
-                 <button type="button" class="btn btn-gold btn-sm" style="flex:1;" ${availPts < pr.pts ? "disabled" : ""} onclick="buyShopItem('${kind}','${item.id}','PTS')">⭐ ${pr.pts} pkt${pr.isWeeklyDeal ? ` <span class="swo-old">${pr.basePts}</span>` : ""}</button>
-                 <button type="button" class="btn btn-secondary btn-sm" style="flex:1;" ${state.wallet.balance < pr.pln ? "disabled" : ""} onclick="buyShopItem('${kind}','${item.id}','PLN')">💰 ${formatPLN(pr.pln)}</button>
+                 <button type="button" class="btn btn-gold btn-sm" style="flex:1;" data-dc-key="shop:${kind}:${item.id}:PTS" ${availPts < pr.pts ? "disabled" : ""} onclick="buyShopItem('${kind}','${item.id}','PTS')">⭐ ${pr.pts} pkt${pr.isWeeklyDeal ? ` <span class="swo-old">${pr.basePts}</span>` : ""}</button>
+                 <button type="button" class="btn btn-secondary btn-sm" style="flex:1;" data-dc-key="shop:${kind}:${item.id}:PLN" ${state.wallet.balance < pr.pln ? "disabled" : ""} onclick="buyShopItem('${kind}','${item.id}','PLN')">💰 ${formatPLN(pr.pln)}</button>
                  ${previewBtn}
                </div>`;
         }
@@ -20691,8 +21494,8 @@
                 <div class="swo-actions">
                   ${owned
                     ? `<span class="badge badge-green">✅ Posiadasz ten przedmiot</span>`
-                    : `<button type="button" class="btn btn-gold btn-sm" ${availPts < pr.pts ? "disabled" : ""} onclick="buyShopItem('${o.kind}','${o.item.id}','PTS')">⭐ ${pr.pts} pkt</button>
-                       <button type="button" class="btn btn-secondary btn-sm" ${state.wallet.balance < pr.pln ? "disabled" : ""} onclick="buyShopItem('${o.kind}','${o.item.id}','PLN')">💰 ${formatPLN(pr.pln)}</button>`}
+                    : `<button type="button" class="btn btn-gold btn-sm" data-dc-key="shop:${o.kind}:${o.item.id}:PTS" ${availPts < pr.pts ? "disabled" : ""} onclick="buyShopItem('${o.kind}','${o.item.id}','PTS')">⭐ ${pr.pts} pkt</button>
+                       <button type="button" class="btn btn-secondary btn-sm" data-dc-key="shop:${o.kind}:${o.item.id}:PLN" ${state.wallet.balance < pr.pln ? "disabled" : ""} onclick="buyShopItem('${o.kind}','${o.item.id}','PLN')">💰 ${formatPLN(pr.pln)}</button>`}
                   <button type="button" class="btn btn-secondary btn-sm" onclick="openShopPreview('${o.kind}','${o.item.id}')" aria-label="Podgląd oferty tygodnia: ${esc(o.item.label)}" title="Podgląd">👁️ Podgląd</button>
                 </div>
               </div>`;
@@ -20716,6 +21519,9 @@
         }
         function closeShopPreview() {
             shopPreviewItem = null;
+            if (typeof directBetConfirm !== "undefined" && directBetConfirm.scope === "shop" && directBetConfirm.meta?.fromPreview) {
+                disarmDirectConfirm("shop", true);
+            }
             const modal = document.getElementById("shopPreviewModal");
             if (modal) {
                 modal.classList.remove("open");
@@ -20768,17 +21574,55 @@
                   ${owned
                     ? `<span class="badge badge-green">✅ Posiadasz ten przedmiot</span>
                        <button type="button" class="btn btn-gold btn-sm" onclick="closeShopPreview(); equipShopCosmetic('${kind}','${id}')">${(kind === "TITLE" ? shop.activeTitle : kind === "FRAME" ? shop.activeFrame : shop.activeWallpaper) === id ? "Zdejmij" : "✨ Załóż teraz"}</button>`
-                    : `<button type="button" class="btn btn-gold btn-sm" style="flex:1;" ${availPts < pr.pts ? "disabled" : ""} onclick="closeShopPreview(); buyShopItem('${kind}','${id}','PTS')">⭐ Kup za ${pr.pts} pkt</button>
-                       <button type="button" class="btn btn-secondary btn-sm" style="flex:1;" ${state.wallet.balance < pr.pln ? "disabled" : ""} onclick="closeShopPreview(); buyShopItem('${kind}','${id}','PLN')">💰 Kup za ${formatPLN(pr.pln)}</button>`}
+                    : `<button type="button" class="btn btn-gold btn-sm" style="flex:1;" data-dc-key="shop:${kind}:${id}:PTS" ${availPts < pr.pts ? "disabled" : ""} onclick="buyShopItem('${kind}','${id}','PTS',true)">⭐ Kup za ${pr.pts} pkt</button>
+                       <button type="button" class="btn btn-secondary btn-sm" style="flex:1;" data-dc-key="shop:${kind}:${id}:PLN" ${state.wallet.balance < pr.pln ? "disabled" : ""} onclick="buyShopItem('${kind}','${id}','PLN',true)">💰 Kup za ${formatPLN(pr.pln)}</button>`}
                   ${pr.isWeeklyDeal ? `<span class="shop-sale-tag" style="align-self:center;">Oferta tygodnia −${pr.discountPct}%</span>` : ""}
                 </div>
               </div>`;
+            if (typeof syncInlineDirectConfirmButtons === "function") syncInlineDirectConfirmButtons();
         }
         document.addEventListener("keydown", e => {
             if (e.key === "Escape" && shopPreviewItem) closeShopPreview();
         });
 
-        function buyShopItem(kind, id, payWith) {
+        function syncInlineDirectConfirmButtons() {
+            const armedKey = (directBetConfirm.scope === "pvp" || directBetConfirm.scope === "cashout" || directBetConfirm.scope === "shop") ? directBetConfirm.key : "";
+            const isBusy = directBetConfirm.busyScopes.has("pvp") || directBetConfirm.busyScopes.has("cashout") || directBetConfirm.busyScopes.has("shop");
+            document.querySelectorAll("[data-dc-key]").forEach(btn => {
+                if (btn.id === "bobjRepeatBtn" || btn.getAttribute("data-dc-key")?.startsWith("pvp:create:")) return;
+                const k = btn.getAttribute("data-dc-key");
+                const isArmed = !!armedKey && k === armedKey;
+                if (!btn.dataset.dcOrigHtml) btn.dataset.dcOrigHtml = btn.innerHTML;
+                btn.classList.toggle("is-confirm-armed", isArmed);
+                btn.classList.toggle("is-confirm-busy", isBusy && isArmed);
+                if (isArmed) {
+                    const cLbl = directBetConfirm.meta?.btnConfirmLabel || "Potwierdź";
+                    const nextTxt = isBusy ? "⏳ Wysyłanie..." : `✅ ${cLbl}`;
+                    if (btn.textContent !== nextTxt) btn.textContent = nextTxt;
+                    let cancelEl = btn.nextElementSibling;
+                    if (!cancelEl || !cancelEl.classList.contains("dc-inline-cancel-x")) {
+                        cancelEl = document.createElement("button");
+                        cancelEl.type = "button";
+                        cancelEl.className = "btn btn-secondary btn-sm dc-inline-cancel-x direct-cancel-btn";
+                        cancelEl.style.cssText = "padding:4px 8px; font-size:0.72rem; flex:0 0 auto;";
+                        cancelEl.textContent = "✕";
+                        cancelEl.title = "Anuluj";
+                        cancelEl.setAttribute("aria-label", "Anuluj potwierdzenie");
+                        cancelEl.onclick = e => { e.stopPropagation(); disarmDirectConfirm("", false); };
+                        btn.insertAdjacentElement("afterend", cancelEl);
+                    }
+                    cancelEl.disabled = isBusy;
+                } else {
+                    if (btn.dataset.dcOrigHtml && btn.innerHTML !== btn.dataset.dcOrigHtml) {
+                        btn.innerHTML = btn.dataset.dcOrigHtml;
+                    }
+                    const nextEl = btn.nextElementSibling;
+                    if (nextEl && nextEl.classList.contains("dc-inline-cancel-x")) nextEl.remove();
+                }
+            });
+        }
+
+        function buyShopItem(kind, id, payWith, fromPreview = false) {
             if (!state.shop) {
                 state.shop = {
                     ownedTitles: [], activeTitle: "",
@@ -20806,29 +21650,58 @@
             if (payWith === "PTS") {
                 const avail = getAvailableShopPoints();
                 if (avail < price.pts) return showToast(`Za mało punktów obrotu (masz ${avail} pkt, potrzeba ${price.pts} pkt).`, "err");
-                state.shop.pointsSpent = (state.shop.pointsSpent || 0) + price.pts;
             } else {
                 if (state.wallet.balance < price.pln) return showToast(`Niewystarczające saldo (potrzeba ${formatPLN(price.pln)}).`, "err");
-                mutateWallet({ delta: -price.pln, type: "SHOP_PURCHASE", desc: `Sklep Aurum: ${item.label}${dealSuffix}` });
             }
 
-            if (kind === "TITLE") {
-                state.shop.ownedTitles.push(id);
-                state.shop.activeTitle = id;
-            } else if (kind === "FRAME") {
-                state.shop.ownedFrames.push(id);
-                state.shop.activeFrame = id;
-            } else if (kind === "WALLPAPER") {
-                state.shop.ownedWallpapers.push(id);
-                state.shop.activeWallpaper = id;
-            } else {
-                if (!state.shop.boosters) state.shop.boosters = { BOOST_20: 0, AKO_INSURANCE: 0 };
-                state.shop.boosters[id] = (state.shop.boosters[id] || 0) + 1;
+            const key = `shop:${kind}:${id}:${payWith}`;
+            const costTxt = payWith === "PTS" ? `${price.pts} pkt` : formatPLN(price.pln);
+            const action = armOrCheckDirectConfirm("shop", key, {
+                kind, id, payWith, fromPreview: !!fromPreview, btnConfirmLabel: `Potwierdź (${costTxt})`
+            });
+            if (action === "ARMED") {
+                showToast(`Kliknij ponownie, aby kupić: ${item.label} (${costTxt}).`, "gold");
+                return;
             }
+            if (action !== "COMMIT") return;
 
-            saveState(true);
-            showToast(`🛍️ Kupiono: ${item.icon} ${item.label}!${dealSuffix}`, "ok");
-            renderAll();
+            runDirectConfirmCommit("shop", key, () => {
+                const freshPrice = getShopItemPrice(kind, item);
+                if (payWith === "PTS") {
+                    const availNow = getAvailableShopPoints();
+                    if (availNow < freshPrice.pts) {
+                        showToast(`Za mało punktów obrotu (masz ${availNow} pkt, potrzeba ${freshPrice.pts} pkt).`, "err");
+                        return false;
+                    }
+                    state.shop.pointsSpent = (state.shop.pointsSpent || 0) + freshPrice.pts;
+                } else {
+                    if (state.wallet.balance < freshPrice.pln) {
+                        showToast(`Niewystarczające saldo (potrzeba ${formatPLN(freshPrice.pln)}).`, "err");
+                        return false;
+                    }
+                    mutateWallet({ delta: -freshPrice.pln, type: "SHOP_PURCHASE", desc: `Sklep Aurum: ${item.label}${dealSuffix}` });
+                }
+
+                if (kind === "TITLE") {
+                    state.shop.ownedTitles.push(id);
+                    state.shop.activeTitle = id;
+                } else if (kind === "FRAME") {
+                    state.shop.ownedFrames.push(id);
+                    state.shop.activeFrame = id;
+                } else if (kind === "WALLPAPER") {
+                    state.shop.ownedWallpapers.push(id);
+                    state.shop.activeWallpaper = id;
+                } else {
+                    if (!state.shop.boosters) state.shop.boosters = { BOOST_20: 0, AKO_INSURANCE: 0 };
+                    state.shop.boosters[id] = (state.shop.boosters[id] || 0) + 1;
+                }
+
+                if (fromPreview && typeof closeShopPreview === "function") closeShopPreview();
+                saveState(true);
+                showToast(`🛍️ Kupiono: ${item.icon} ${item.label}!${dealSuffix}`, "ok");
+                renderAll();
+                return true;
+            });
         }
 
         function equipShopCosmetic(kind, id) {
@@ -20873,27 +21746,47 @@
                     ? `Za mało punktów obrotu (masz ${getAvailableShopPoints()} pkt, potrzeba ${crate.pts} pkt).`
                     : `Niewystarczające saldo (potrzeba ${formatPLN(crate.pln)}).`, "err");
             }
-            if (!state.shop) state.shop = createInitialPlayerState().shop;
-            if (!Array.isArray(state.shop.ownedNickColors)) state.shop.ownedNickColors = [];
-
-            if (payWith === "PTS") state.shop.pointsSpent = (state.shop.pointsSpent || 0) + crate.pts;
-            else mutateWallet({ delta: -crate.pln, type: "SHOP_PURCHASE", desc: `Sklep Aurum: skrzynka ${crate.label}` });
-
-            const color = rollNickColor(crate);
-            const duplicate = state.shop.ownedNickColors.includes(color.id);
-            const refund = duplicate ? Math.round(crate.pln * NICK_DUPLICATE_REFUND) : 0;
-            if (duplicate) {
-                state.vouchers.push({ id: uid("vch"), type: "FREE_BET", value: refund, remainingUses: 1, source: `DUPLIKAT: ${crate.label}` });
-                pushNotification("Duplikat w skrzynce 🎟️", `Kolor „${color.label}” już posiadasz — otrzymujesz Free Bet ${formatPLN(refund)} (25% ceny skrzynki ${crate.label}).`);
-            } else {
-                state.shop.ownedNickColors.push(color.id);
+            const key = `crate:${crateId}:${payWith}`;
+            const costTxt = payWith === "PTS" ? `${crate.pts} pkt` : formatPLN(crate.pln);
+            const action = armOrCheckDirectConfirm("shop", key, {
+                crateId, payWith, btnConfirmLabel: `Potwierdź (${costTxt})`
+            });
+            if (action === "ARMED") {
+                showToast(`Kliknij ponownie, aby otworzyć: ${crate.label} (${costTxt}).`, "gold");
+                return;
             }
-            const completed = grantCrateCompletionRewards().includes(crate.id);
-            saveState(true); // wynik utrwalony przed animacją — zamknięcie strony niczego nie traci
-            renderNavbar();
+            if (action !== "COMMIT") return;
 
-            nickCrateSpin = { crate, color, duplicate, refund, payWith, completed, done: false, timer: null };
-            startNickCrateAnimation();
+            runDirectConfirmCommit("shop", key, () => {
+                if (!canAffordNickCrate(crate, payWith)) {
+                    showToast(payWith === "PTS"
+                        ? `Za mało punktów obrotu (masz ${getAvailableShopPoints()} pkt, potrzeba ${crate.pts} pkt).`
+                        : `Niewystarczające saldo (potrzeba ${formatPLN(crate.pln)}).`, "err");
+                    return false;
+                }
+                if (!state.shop) state.shop = createInitialPlayerState().shop;
+                if (!Array.isArray(state.shop.ownedNickColors)) state.shop.ownedNickColors = [];
+
+                if (payWith === "PTS") state.shop.pointsSpent = (state.shop.pointsSpent || 0) + crate.pts;
+                else mutateWallet({ delta: -crate.pln, type: "SHOP_PURCHASE", desc: `Sklep Aurum: skrzynka ${crate.label}` });
+
+                const color = rollNickColor(crate);
+                const duplicate = state.shop.ownedNickColors.includes(color.id);
+                const refund = duplicate ? Math.round(crate.pln * NICK_DUPLICATE_REFUND) : 0;
+                if (duplicate) {
+                    state.vouchers.push({ id: uid("vch"), type: "FREE_BET", value: refund, remainingUses: 1, source: `DUPLIKAT: ${crate.label}` });
+                    pushNotification("Duplikat w skrzynce 🎟️", `Kolor „${color.label}” już posiadasz — otrzymujesz Free Bet ${formatPLN(refund)} (25% ceny skrzynki ${crate.label}).`);
+                } else {
+                    state.shop.ownedNickColors.push(color.id);
+                }
+                const completed = grantCrateCompletionRewards().includes(crate.id);
+                saveState(true); // wynik utrwalony przed animacją — zamknięcie strony niczego nie traci
+                renderNavbar();
+
+                nickCrateSpin = { crate, color, duplicate, refund, payWith, completed, done: false, timer: null };
+                startNickCrateAnimation();
+                return true;
+            });
         }
 
         function startNickCrateAnimation() {
@@ -20948,15 +21841,19 @@
                 ${completed ? renderCrateRewardHTML(crate.id, true, coll.total) : ""}
                 <div class="crate-result-actions">
                   ${active ? `<span class="badge badge-gold">Kolor aktywny</span>` : `<button type="button" class="btn btn-gold btn-sm" onclick="closeNickCrateModal(); equipShopCosmetic('NICKCOLOR','${color.id}')">✨ Załóż teraz</button>`}
-                  <button type="button" class="btn btn-secondary btn-sm" ${canAffordNickCrate(crate, payWith) ? "" : "disabled"} onclick="openNickCrate('${crate.id}','${payWith}')">🎁 Otwórz ponownie (${price})</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-dc-key="crate:${crate.id}:${payWith}" ${canAffordNickCrate(crate, payWith) ? "" : "disabled"} onclick="openNickCrate('${crate.id}','${payWith}')">🎁 Otwórz ponownie (${price})</button>
                   <button type="button" class="btn btn-secondary btn-sm" onclick="closeNickCrateModal()">Zamknij</button>
                 </div>`;
             renderAll();
+            if (typeof syncInlineDirectConfirmButtons === "function") syncInlineDirectConfirmButtons();
         }
 
         function closeNickCrateModal() {
             const spin = nickCrateSpin;
             if (!spin) return;
+            if (typeof directBetConfirm !== "undefined" && directBetConfirm.scope === "shop" && directBetConfirm.key.startsWith("crate:")) {
+                disarmDirectConfirm("shop", true);
+            }
             if (!spin.done) {
                 finishNickCrateSpin();
                 showToast(spin.duplicate
@@ -21003,8 +21900,8 @@
                   ${renderCrateRewardHTML(crate.id, ownedCnt === all.length, all.length)}
                   ${onlyOwned ? "" : `<div class="crate-odds">${NICK_RARITIES.map(r => `<span class="shop-rarity-tag rarity-${r}">${NICK_RARITY_LABELS[r]} ${crate.odds[r]}%</span>`).join("")}</div>
                   <div class="flex flex-wrap" style="gap:6px;">
-                    <button type="button" class="btn btn-gold btn-sm" style="flex:1;" ${availPts < crate.pts ? "disabled" : ""} onclick="openNickCrate('${crate.id}','PTS')">⭐ Otwórz za ${crate.pts} pkt</button>
-                    <button type="button" class="btn btn-secondary btn-sm" style="flex:1;" ${state.wallet.balance < crate.pln ? "disabled" : ""} onclick="openNickCrate('${crate.id}','PLN')">💰 Otwórz za ${formatPLN(crate.pln)}</button>
+                    <button type="button" class="btn btn-gold btn-sm" style="flex:1;" data-dc-key="crate:${crate.id}:PTS" ${availPts < crate.pts ? "disabled" : ""} onclick="openNickCrate('${crate.id}','PTS')">⭐ Otwórz za ${crate.pts} pkt</button>
+                    <button type="button" class="btn btn-secondary btn-sm" style="flex:1;" data-dc-key="crate:${crate.id}:PLN" ${state.wallet.balance < crate.pln ? "disabled" : ""} onclick="openNickCrate('${crate.id}','PLN')">💰 Otwórz za ${formatPLN(crate.pln)}</button>
                   </div>
                   <span class="muted" style="font-size:0.72rem;">Duplikat: Free Bet ${formatPLN(Math.round(crate.pln * NICK_DUPLICATE_REFUND))}</span>`}
                   <details ${onlyOwned || nickCrateListsOpen.has(crate.id) ? "open" : ""} ${onlyOwned ? "" : `ontoggle="nickCrateListsOpen[this.open ? 'add' : 'delete']('${crate.id}')"`}>
@@ -21085,8 +21982,8 @@
                     <p class="muted mt-2" style="font-size:0.76rem;">${esc(b.desc)}</p>
                   </div>
                   <div class="flex flex-wrap" style="gap:6px;">
-                    <button type="button" class="btn btn-gold btn-sm" style="flex:1;" ${availPts < b.pts ? "disabled" : ""} onclick="buyShopItem('BOOSTER','${b.id}','PTS')">⭐ ${b.pts} pkt</button>
-                    <button type="button" class="btn btn-secondary btn-sm" style="flex:1;" ${state.wallet.balance < b.pln ? "disabled" : ""} onclick="buyShopItem('BOOSTER','${b.id}','PLN')">💰 ${formatPLN(b.pln)}</button>
+                    <button type="button" class="btn btn-gold btn-sm" style="flex:1;" data-dc-key="shop:BOOSTER:${b.id}:PTS" ${availPts < b.pts ? "disabled" : ""} onclick="buyShopItem('BOOSTER','${b.id}','PTS')">⭐ ${b.pts} pkt</button>
+                    <button type="button" class="btn btn-secondary btn-sm" style="flex:1;" data-dc-key="shop:BOOSTER:${b.id}:PLN" ${state.wallet.balance < b.pln ? "disabled" : ""} onclick="buyShopItem('BOOSTER','${b.id}','PLN')">💰 ${formatPLN(b.pln)}</button>
                   </div>
                 </div>`;
             }).join("");
@@ -21135,6 +22032,7 @@
 
             if (shopPreviewItem) renderShopPreview();
             applyShopCategoryVisibility();
+            if (typeof syncInlineDirectConfirmButtons === "function") syncInlineDirectConfirmButtons();
         }
 
         function getSprintWindowInfo(nowMs = Date.now()) {
@@ -22262,7 +23160,7 @@
                       <span class="badge ${stCls}">${stLabel}</span>
                     </div>
                     <div class="flex flex-wrap" style="gap:6px;">
-                    ${copyHtml}${(!isOtherOwner && b.status === "PENDING" && typeof cashOutValue === "function" && cashOutValue(b) > 0) ? `<button type="button" class="btn btn-gold btn-sm" style="padding:3px 9px; font-size:0.73rem;" onclick="window.cashOut('${esc(b.id)}')">💸 Wykup ${formatPLN(cashOutValue(b))}</button>` : ""}
+                    ${copyHtml}${(!isOtherOwner && b.status === "PENDING" && typeof cashOutValue === "function" && cashOutValue(b) > 0) ? `<button type="button" class="btn btn-gold btn-sm" style="padding:3px 9px; font-size:0.73rem;" data-dc-key="cashout:${esc(b.id)}" onclick="window.cashOut('${esc(b.id)}')">💸 Wykup ${formatPLN(cashOutValue(b))}</button>` : ""}
                       <span class="muted">${b.createdAt ? formatPolishTime(b.createdAt) : ""}</span>
                     </div>
                   </div>
@@ -22275,6 +23173,7 @@
                   </div>
                 </div>`;
             }).join("");
+            if (typeof syncInlineDirectConfirmButtons === "function") syncInlineDirectConfirmButtons();
         }
 
         let adminDatalistsReady = false;
@@ -22691,11 +23590,11 @@
                         tabsEl.innerHTML = LEAGUE_ORDER.map(name => {
                             const c = LEAGUE_CONFIG[name];
                             const act = outrightTabMode === "LEAGUE" && selectedTableLeague === name;
-                            return `<button type="button" class="btn btn-sm ${act ? "btn-gold" : "btn-secondary"}" onclick="outrightTabMode='LEAGUE'; outrightCupView=false; selectedTableLeague='${esc(name)}'; renderTables();">${c.flag} ${esc(name)}</button>`;
+                            return `<button type="button" class="btn btn-sm ${act ? "btn-gold" : "btn-secondary"}" onclick="disarmDirectConfirm('outright', true); outrightTabMode='LEAGUE'; outrightCupView=false; selectedTableLeague='${esc(name)}'; renderTables();">${c.flag} ${esc(name)}</button>`;
                         }).join("")
-                            + `<button type="button" class="btn btn-sm lg-tab-cup ${outrightTabMode === "CUP" ? "btn-gold" : "btn-secondary"}" onclick="outrightTabMode='CUP'; outrightCupView=true; renderTables();">🏆 Puchar Aurum</button>`
-                            + `<button type="button" class="btn btn-sm ${outrightTabMode === "DARTS" ? "btn-gold" : "btn-secondary"}" onclick="outrightTabMode='DARTS'; outrightCupView=false; renderTables();">🎯 Dart (Aurum Masters)</button>`
-                            + `<button type="button" class="btn btn-sm ${outrightTabMode === "NBA" ? "btn-gold" : "btn-secondary"}" onclick="outrightTabMode='NBA'; outrightCupView=false; renderTables();">🏀 NBA (Mistrz)</button>`;
+                            + `<button type="button" class="btn btn-sm lg-tab-cup ${outrightTabMode === "CUP" ? "btn-gold" : "btn-secondary"}" onclick="disarmDirectConfirm('outright', true); outrightTabMode='CUP'; outrightCupView=true; renderTables();">🏆 Puchar Aurum</button>`
+                            + `<button type="button" class="btn btn-sm ${outrightTabMode === "DARTS" ? "btn-gold" : "btn-secondary"}" onclick="disarmDirectConfirm('outright', true); outrightTabMode='DARTS'; outrightCupView=false; renderTables();">🎯 Dart (Aurum Masters)</button>`
+                            + `<button type="button" class="btn btn-sm ${outrightTabMode === "NBA" ? "btn-gold" : "btn-secondary"}" onclick="disarmDirectConfirm('outright', true); outrightTabMode='NBA'; outrightCupView=false; renderTables();">🏀 NBA (Mistrz)</button>`;
                     });
                 }
             }
@@ -22727,9 +23626,9 @@
                   <tr>
                     <td><strong>#${i + 1}</strong></td>
                     <td><strong>${esc(r.team)}</strong> <span class="muted" style="font-size:0.74rem;">${LEAGUE_CONFIG[r.league]?.flag || ""} ${esc(r.league)}</span></td>
-                    <td><button type="button" class="btn btn-secondary btn-sm" style="color:var(--gold);" onclick="placeCupOutrightBet('${esc(r.team)}','CUP_WINNER',${r.champOdd})" aria-label="Postaw: ${esc(r.team)} zwycięzcą Pucharu, kurs ${r.champOdd.toFixed(2)}" title="Zwycięzca Pucharu">🏆 @${r.champOdd.toFixed(2)}</button></td>
+                    <td><button type="button" class="btn btn-secondary btn-sm" style="color:var(--gold);" data-out-key="out:C:${cup.edition}:${esc(r.team)}:CUP_WINNER" onclick="placeCupOutrightBet('${esc(r.team)}','CUP_WINNER',${r.champOdd})" aria-label="Postaw: ${esc(r.team)} zwycięzcą Pucharu, kurs ${r.champOdd.toFixed(2)}" title="Zwycięzca Pucharu">🏆 @${r.champOdd.toFixed(2)}</button></td>
                     <td>${data.finalistOpen
-                                ? `<button type="button" class="btn btn-secondary btn-sm" style="color:var(--green);" onclick="placeCupOutrightBet('${esc(r.team)}','CUP_FINALIST',${r.finalOdd})" aria-label="Postaw: ${esc(r.team)} w finale Pucharu, kurs ${r.finalOdd.toFixed(2)}" title="Finalista Pucharu">🥈 @${r.finalOdd.toFixed(2)}</button>`
+                                ? `<button type="button" class="btn btn-secondary btn-sm" style="color:var(--green);" data-out-key="out:C:${cup.edition}:${esc(r.team)}:CUP_FINALIST" onclick="placeCupOutrightBet('${esc(r.team)}','CUP_FINALIST',${r.finalOdd})" aria-label="Postaw: ${esc(r.team)} w finale Pucharu, kurs ${r.finalOdd.toFixed(2)}" title="Finalista Pucharu">🥈 @${r.finalOdd.toFixed(2)}</button>`
                                 : `<span class="muted" style="font-size:0.75rem;">Zamknięty</span>`}</td>
                   </tr>`).join("")
                         : `<tr><td colspan="4" class="muted" style="text-align:center; padding:18px;">Brak otwartych kursów na Puchar Aurum w tej chwili.</td></tr>`;
@@ -22753,9 +23652,9 @@
                     <td><strong>#${i + 1}</strong></td>
                     <td><strong>🎯 ${esc(r.name)}</strong></td>
                     <td class="muted">${r.avg3.toFixed(1)} · ${r.coPct}%</td>
-                    <td><button type="button" class="btn btn-secondary btn-sm" style="color:var(--gold);" onclick="placeSportOutrightBet('${DARTS_OUTRIGHT_LEAGUE}','${esc(data.edition)}','${esc(r.name)}','DART_CHAMPION')">🏆 @${r.champOdd.toFixed(2)}</button></td>
+                    <td><button type="button" class="btn btn-secondary btn-sm" style="color:var(--gold);" data-out-key="out:S:${DARTS_OUTRIGHT_LEAGUE}:${esc(data.edition)}:${esc(r.name)}:DART_CHAMPION" onclick="placeSportOutrightBet('${DARTS_OUTRIGHT_LEAGUE}','${esc(data.edition)}','${esc(r.name)}','DART_CHAMPION')">🏆 @${r.champOdd.toFixed(2)}</button></td>
                     <td>${data.finalistOpen
-                                    ? `<button type="button" class="btn btn-secondary btn-sm" style="color:var(--green);" onclick="placeSportOutrightBet('${DARTS_OUTRIGHT_LEAGUE}','${esc(data.edition)}','${esc(r.name)}','DART_FINALIST')">🥈 @${r.finalOdd.toFixed(2)}</button>`
+                                    ? `<button type="button" class="btn btn-secondary btn-sm" style="color:var(--green);" data-out-key="out:S:${DARTS_OUTRIGHT_LEAGUE}:${esc(data.edition)}:${esc(r.name)}:DART_FINALIST" onclick="placeSportOutrightBet('${DARTS_OUTRIGHT_LEAGUE}','${esc(data.edition)}','${esc(r.name)}','DART_FINALIST')">🥈 @${r.finalOdd.toFixed(2)}</button>`
                                     : `<span class="muted" style="font-size:0.75rem;">Zamknięty</span>`}</td>
                   </tr>`).join("")
                             : `<tr><td colspan="5" class="muted" style="text-align:center; padding:18px;">Brak aktywnych zakładów długoterminowych na Darta. Oczekiwanie na nowy turniej.</td></tr>`;
@@ -22778,12 +23677,12 @@
                     <td><strong>#${i + 1}</strong></td>
                     <td><strong>🏀 ${esc(r.team)}</strong> <span class="badge" style="font-size:.66rem;">${esc(r.conf)}</span></td>
                     <td class="muted">${r.wins}–${r.losses}</td>
-                    <td><button type="button" class="btn btn-secondary btn-sm" style="color:var(--gold);" onclick="placeSportOutrightBet('${NBA_OUTRIGHT_LEAGUE}',${data.edition},'${esc(r.team)}','NBA_CHAMPION')">🏆 @${r.champOdd.toFixed(2)}</button></td>
+                    <td><button type="button" class="btn btn-secondary btn-sm" style="color:var(--gold);" data-out-key="out:S:${NBA_OUTRIGHT_LEAGUE}:${data.edition}:${esc(r.team)}:NBA_CHAMPION" onclick="placeSportOutrightBet('${NBA_OUTRIGHT_LEAGUE}',${data.edition},'${esc(r.team)}','NBA_CHAMPION')">🏆 @${r.champOdd.toFixed(2)}</button></td>
                     <td>${data.finalistOpen
-                                    ? `<button type="button" class="btn btn-secondary btn-sm" style="color:var(--green);" onclick="placeSportOutrightBet('${NBA_OUTRIGHT_LEAGUE}',${data.edition},'${esc(r.team)}','NBA_CONFERENCE')">⭐ @${r.confOdd.toFixed(2)}</button>`
+                                    ? `<button type="button" class="btn btn-secondary btn-sm" style="color:var(--green);" data-out-key="out:S:${NBA_OUTRIGHT_LEAGUE}:${data.edition}:${esc(r.team)}:NBA_CONFERENCE" onclick="placeSportOutrightBet('${NBA_OUTRIGHT_LEAGUE}',${data.edition},'${esc(r.team)}','NBA_CONFERENCE')">⭐ @${r.confOdd.toFixed(2)}</button>`
                                     : `<span class="muted" style="font-size:0.75rem;">Zamknięty</span>`}</td>
                     <td>${data.poOpen
-                                    ? `<button type="button" class="btn btn-secondary btn-sm" style="color:#38bdf8;" onclick="placeSportOutrightBet('${NBA_OUTRIGHT_LEAGUE}',${data.edition},'${esc(r.team)}','NBA_PLAYOFFS')">🎟️ @${r.playoffOdd.toFixed(2)}</button>`
+                                    ? `<button type="button" class="btn btn-secondary btn-sm" style="color:#38bdf8;" data-out-key="out:S:${NBA_OUTRIGHT_LEAGUE}:${data.edition}:${esc(r.team)}:NBA_PLAYOFFS" onclick="placeSportOutrightBet('${NBA_OUTRIGHT_LEAGUE}',${data.edition},'${esc(r.team)}','NBA_PLAYOFFS')">🎟️ @${r.playoffOdd.toFixed(2)}</button>`
                                     : `<span class="muted" style="font-size:0.75rem;">Rozstrzygnięty</span>`}</td>
                   </tr>`).join("")
                             : `<tr><td colspan="6" class="muted" style="text-align:center; padding:18px;">Brak otwartych zakładów NBA — trwa przerwa po finale Play-offs.</td></tr>`;
@@ -22803,9 +23702,9 @@
                     <td><strong>#${r.pos}</strong></td>
                     <td><strong>${esc(r.team)}</strong></td>
                     <td class="muted">${r.pts} pkt (${r.p}M)</td>
-                    <td><button type="button" class="btn btn-secondary btn-sm" style="color:var(--gold);" onclick="placeOutrightBet('${esc(selectedTableLeague)}','${esc(r.team)}','CHAMPION',${r.champOdd})" aria-label="Postaw: ${esc(r.team)} mistrzem ligi, kurs ${r.champOdd.toFixed(2)}" title="Mistrz ligi">🏆 @${r.champOdd.toFixed(2)}</button></td>
-                    <td><button type="button" class="btn btn-secondary btn-sm" style="color:var(--green);" onclick="placeOutrightBet('${esc(selectedTableLeague)}','${esc(r.team)}','TOP4',${r.top4Odd})" aria-label="Postaw: ${esc(r.team)} w TOP 4, kurs ${r.top4Odd.toFixed(2)}" title="TOP 4">⭐ @${r.top4Odd.toFixed(2)}</button></td>
-                    <td><button type="button" class="btn btn-secondary btn-sm" style="color:var(--red);" onclick="placeOutrightBet('${esc(selectedTableLeague)}','${esc(r.team)}','RELEGATION',${r.relOdd})" aria-label="Postaw: ${esc(r.team)} spadnie, kurs ${r.relOdd.toFixed(2)}" title="Spadek">🔻 @${r.relOdd.toFixed(2)}</button></td>
+                    <td><button type="button" class="btn btn-secondary btn-sm" style="color:var(--gold);" data-out-key="out:L:${esc(selectedTableLeague)}:${esc(r.team)}:CHAMPION" onclick="placeOutrightBet('${esc(selectedTableLeague)}','${esc(r.team)}','CHAMPION',${r.champOdd})" aria-label="Postaw: ${esc(r.team)} mistrzem ligi, kurs ${r.champOdd.toFixed(2)}" title="Mistrz ligi">🏆 @${r.champOdd.toFixed(2)}</button></td>
+                    <td><button type="button" class="btn btn-secondary btn-sm" style="color:var(--green);" data-out-key="out:L:${esc(selectedTableLeague)}:${esc(r.team)}:TOP4" onclick="placeOutrightBet('${esc(selectedTableLeague)}','${esc(r.team)}','TOP4',${r.top4Odd})" aria-label="Postaw: ${esc(r.team)} w TOP 4, kurs ${r.top4Odd.toFixed(2)}" title="TOP 4">⭐ @${r.top4Odd.toFixed(2)}</button></td>
+                    <td><button type="button" class="btn btn-secondary btn-sm" style="color:var(--red);" data-out-key="out:L:${esc(selectedTableLeague)}:${esc(r.team)}:RELEGATION" onclick="placeOutrightBet('${esc(selectedTableLeague)}','${esc(r.team)}','RELEGATION',${r.relOdd})" aria-label="Postaw: ${esc(r.team)} spadnie, kurs ${r.relOdd.toFixed(2)}" title="Spadek">🔻 @${r.relOdd.toFixed(2)}</button></td>
                   </tr>`).join("");
                     });
                 }
@@ -22845,6 +23744,7 @@
                     }).join("")
                     : `<p class="muted" style="font-size:0.82rem;">Brak Twoich zakładów długoterminowych w tej zakładce. Kliknij kurs w tabeli powyżej!</p>`;
             }
+            if (typeof updateOutrightConfirmDOM === "function") updateOutrightConfirmDOM();
         }
 
         /* ---------- 11B. WYZWANIA PVP 1V1 BEZ MARŻY I POJEDYNEK 15-MINUTOWY ---------- */
@@ -22921,7 +23821,85 @@
             if (opts.some(o => o.v === prev)) sideSel.value = prev;
         }
 
-        function createPvpMatchChallenge() {
+        function updatePvpCreateConfirmDOM() {
+            const armedKey = directBetConfirm.scope === "pvp" ? directBetConfirm.key : "";
+            const busy = directBetConfirm.busyScopes.has("pvp");
+            const mBtn = document.querySelector('[data-dc-key="pvp:create:match"]');
+            if (mBtn) {
+                mBtn.classList.toggle("is-confirm-armed", armedKey === "pvp:create:match");
+                mBtn.classList.toggle("is-confirm-busy", busy && armedKey === "pvp:create:match");
+            }
+            const dBtn = document.querySelector('[data-dc-key="pvp:create:duel"]');
+            if (dBtn) {
+                dBtn.classList.toggle("is-confirm-armed", armedKey === "pvp:create:duel");
+                dBtn.classList.toggle("is-confirm-busy", busy && armedKey === "pvp:create:duel");
+            }
+
+            if (armedKey === "pvp:create:match") {
+                const mId = document.getElementById("pvpMatchSelect")?.value;
+                const match = findAnyMatchById(mId);
+                const pln = parseFloat(document.getElementById("pvpMatchStake")?.value) || 0;
+                const stake = Math.round(pln * 100);
+                const vip = getVipConfig();
+                let warn = "";
+                if (!match || match.status !== "SCHEDULED") warn = "Wybrany mecz rozpoczął się lub jest niedostępny.";
+                else if (stake < MIN_BET_GROSZE) warn = "Minimalna stawka wyzwania to 1,00 zł.";
+                else if (stake > vip.maxBet) warn = `Limit stawki ${vip.label}: ${formatPLN(vip.maxBet)}.`;
+                else if (stake > state.wallet.balance) warn = `Niewystarczające środki (saldo: ${formatPLN(state.wallet.balance)}).`;
+                const fallbackSide = match?.sport === "darts" ? "D1|D2" : match?.sport === "basketball" ? "B1|B2" : "1|X2";
+                const [cSide] = (document.getElementById("pvpSideSelect")?.value || fallbackSide).split("|");
+                const matchLabel = match ? `${match.homeTeam} vs ${match.awayTeam}` : "Wybrany mecz";
+                renderDirectConfirmBarEl("pvpMatchConfirmBar", {
+                    key: armedKey,
+                    title: `${matchLabel} · ${pvpSideLabel(cSide, matchLabel)}`,
+                    sub: `Stawka: ${formatPLN(stake)} · Pula 2×: ${formatPLN(stake * 2)} (0% marży)`,
+                    warn,
+                    invalid: !!warn,
+                    busy,
+                    confirmLabel: `Potwierdź (${formatPLN(stake)})`,
+                    confirmFn: "confirmPvpCreate('match')",
+                    cancelFn: "disarmDirectConfirm('pvp', false)"
+                });
+            } else {
+                renderDirectConfirmBarEl("pvpMatchConfirmBar", null);
+            }
+
+            if (armedKey === "pvp:create:duel") {
+                const pln = parseFloat(document.getElementById("pvpDuelStake")?.value) || 0;
+                const stake = Math.round(pln * 100);
+                const vip = getVipConfig();
+                let warn = "";
+                if (stake < MIN_BET_GROSZE) warn = "Minimalna stawka pojedynku to 1,00 zł.";
+                else if (stake > vip.maxBet) warn = `Limit stawki ${vip.label}: ${formatPLN(vip.maxBet)}.`;
+                else if (stake > state.wallet.balance) warn = `Niewystarczające środki (saldo: ${formatPLN(state.wallet.balance)}).`;
+                renderDirectConfirmBarEl("pvpDuelConfirmBar", {
+                    key: armedKey,
+                    title: `Pojedynek Zysku 15 min`,
+                    sub: `Depozyt: ${formatPLN(stake)} · Pula 2×: ${formatPLN(stake * 2)} (0% marży)`,
+                    warn,
+                    invalid: !!warn,
+                    busy,
+                    confirmLabel: `Potwierdź (${formatPLN(stake)})`,
+                    confirmFn: "confirmPvpCreate('duel')",
+                    cancelFn: "disarmDirectConfirm('pvp', false)"
+                });
+            } else {
+                renderDirectConfirmBarEl("pvpDuelConfirmBar", null);
+            }
+        }
+
+        function onPvpCreateInputChange(kind) {
+            if (directBetConfirm.scope === "pvp" && directBetConfirm.key === `pvp:create:${kind}`) {
+                updatePvpCreateConfirmDOM();
+            }
+        }
+
+        function confirmPvpCreate(kind) {
+            if (kind === "match") createPvpMatchChallenge(true);
+            else if (kind === "duel") createPvpProfitDuel(true);
+        }
+
+        function createPvpMatchChallenge(confirmed = false) {
             if (!currentUser) return;
             const mId = document.getElementById("pvpMatchSelect")?.value;
             const match = findAnyMatchById(mId);
@@ -22936,46 +23914,70 @@
             if (stake > vip.maxBet) return showToast(`Limit stawki ${vip.label}: ${formatPLN(vip.maxBet)}`, "err");
             if (stake > state.wallet.balance) return showToast("Niewystarczające środki w portfelu!", "err");
 
-            const matchLabel = `${match.homeTeam} vs ${match.awayTeam}`;
-            mutateWallet({
-                delta: -stake,
-                type: "PVP_CREATE",
-                desc: `Wyzwanie PvP 1v1: ${matchLabel} (${pvpSideLabel(cSide, matchLabel)})`,
-                wagered: stake
-            });
+            const key = "pvp:create:match";
+            if (!confirmed) {
+                const action = armOrCheckDirectConfirm("pvp", key, { matchId: mId, stake, cSide });
+                if (action === "ARMED") {
+                    showToast(`Kliknij „Potwierdź”, aby otworzyć wyzwanie (${formatPLN(stake)}).`, "gold");
+                    return;
+                }
+                if (action !== "COMMIT") return;
+            } else {
+                if (isDirectConfirmBusy("pvp", key) || Date.now() - directBetConfirm.armedAt < DIRECT_CONFIRM_ARM_GUARD_MS) return;
+            }
 
-            if (!Array.isArray(state.pvpChallenges)) state.pvpChallenges = [];
-            state.pvpChallenges.unshift({
-                id: uid("pvp"),
-                mode: "MATCH",
-                sport: match.sport || "football",
-                status: "OPEN", // OPEN | ACTIVE | SETTLED | CANCELLED
-                stake,
-                matchId: match.id,
-                matchLabel,
-                league: match.league,
-                startTime: match.startTime,
-                creatorId: currentUser.id,
-                creatorName: state.user.username,
-                creatorVip: state.user.vipTier || "BRONZE",
-                creatorSide: cSide,
-                opponentId: null,
-                opponentName: null,
-                opponentSide: oSide,
-                winnerId: null,
-                winnerName: null,
-                scoreText: "",
-                paidUsers: [],
-                createdAt: new Date().toISOString()
+            runDirectConfirmCommit("pvp", key, () => {
+                const freshM = findAnyMatchById(mId);
+                if (!freshM || freshM.status !== "SCHEDULED") {
+                    showToast("Ten mecz już się rozpoczął!", "err");
+                    return false;
+                }
+                if (stake > state.wallet.balance) {
+                    showToast("Niewystarczające środki w portfelu!", "err");
+                    return false;
+                }
+                const matchLabel = `${freshM.homeTeam} vs ${freshM.awayTeam}`;
+                mutateWallet({
+                    delta: -stake,
+                    type: "PVP_CREATE",
+                    desc: `Wyzwanie PvP 1v1: ${matchLabel} (${pvpSideLabel(cSide, matchLabel)})`,
+                    wagered: stake
+                });
+
+                if (!Array.isArray(state.pvpChallenges)) state.pvpChallenges = [];
+                state.pvpChallenges.unshift({
+                    id: uid("pvp"),
+                    mode: "MATCH",
+                    sport: freshM.sport || "football",
+                    status: "OPEN", // OPEN | ACTIVE | SETTLED | CANCELLED
+                    stake,
+                    matchId: freshM.id,
+                    matchLabel,
+                    league: freshM.league,
+                    startTime: freshM.startTime,
+                    creatorId: currentUser.id,
+                    creatorName: state.user.username,
+                    creatorVip: state.user.vipTier || "BRONZE",
+                    creatorSide: cSide,
+                    opponentId: null,
+                    opponentName: null,
+                    opponentSide: oSide,
+                    winnerId: null,
+                    winnerName: null,
+                    scoreText: "",
+                    paidUsers: [],
+                    createdAt: new Date().toISOString()
+                });
+                state.pvpChallenges = trimPvpChallenges(state.pvpChallenges);
+                saveState(true);
+                saveWorldState(true);
+                showToast(`⚔️ Wyzwanie PvP (${formatPLN(stake)}) opublikowane! Pula: ${formatPLN(stake * 2)} (0% marży).`, "ok");
+                renderAll();
+                return true;
             });
-            state.pvpChallenges = trimPvpChallenges(state.pvpChallenges);
-            saveState(true);
-            saveWorldState(true);
-            showToast(`⚔️ Wyzwanie PvP (${formatPLN(stake)}) opublikowane! Pula: ${formatPLN(stake * 2)} (0% marży).`, "ok");
-            renderAll();
         }
 
-        function createPvpProfitDuel() {
+        function createPvpProfitDuel(confirmed = false) {
             if (!currentUser) return;
             const pln = parseFloat(document.getElementById("pvpDuelStake")?.value) || 0;
             const stake = Math.round(pln * 100);
@@ -22984,43 +23986,62 @@
             if (stake > vip.maxBet) return showToast(`Limit stawki ${vip.label}: ${formatPLN(vip.maxBet)}`, "err");
             if (stake > state.wallet.balance) return showToast("Niewystarczające środki w portfelu!", "err");
 
-            mutateWallet({
-                delta: -stake,
-                type: "PVP_CREATE",
-                desc: `Pojedynek 15-min (depozyt ${formatPLN(stake)})`,
-                wagered: stake
-            });
+            const key = "pvp:create:duel";
+            if (!confirmed) {
+                const action = armOrCheckDirectConfirm("pvp", key, { stake });
+                if (action === "ARMED") {
+                    showToast(`Kliknij „Potwierdź”, aby otworzyć pojedynek 15 min (${formatPLN(stake)}).`, "gold");
+                    return;
+                }
+                if (action !== "COMMIT") return;
+            } else {
+                if (isDirectConfirmBusy("pvp", key) || Date.now() - directBetConfirm.armedAt < DIRECT_CONFIRM_ARM_GUARD_MS) return;
+            }
 
-            if (!Array.isArray(state.pvpChallenges)) state.pvpChallenges = [];
-            state.pvpChallenges.unshift({
-                id: uid("pvp"),
-                mode: "DUEL_15M",
-                status: "OPEN",
-                stake,
-                creatorId: currentUser.id,
-                creatorName: state.user.username,
-                creatorVip: state.user.vipTier || "BRONZE",
-                creatorStartBal: state.wallet.balance,
-                creatorCurNet: 0,
-                opponentId: null,
-                opponentName: null,
-                opponentStartBal: 0,
-                opponentCurNet: 0,
-                startedAt: null,
-                endsAt: null,
-                winnerId: null,
-                winnerName: null,
-                paidUsers: [],
-                createdAt: new Date().toISOString()
+            runDirectConfirmCommit("pvp", key, () => {
+                if (stake > state.wallet.balance) {
+                    showToast("Niewystarczające środki w portfelu!", "err");
+                    return false;
+                }
+                mutateWallet({
+                    delta: -stake,
+                    type: "PVP_CREATE",
+                    desc: `Pojedynek 15-min (depozyt ${formatPLN(stake)})`,
+                    wagered: stake
+                });
+
+                if (!Array.isArray(state.pvpChallenges)) state.pvpChallenges = [];
+                state.pvpChallenges.unshift({
+                    id: uid("pvp"),
+                    mode: "DUEL_15M",
+                    status: "OPEN",
+                    stake,
+                    creatorId: currentUser.id,
+                    creatorName: state.user.username,
+                    creatorVip: state.user.vipTier || "BRONZE",
+                    creatorStartBal: state.wallet.balance,
+                    creatorCurNet: 0,
+                    opponentId: null,
+                    opponentName: null,
+                    opponentStartBal: 0,
+                    opponentCurNet: 0,
+                    startedAt: null,
+                    endsAt: null,
+                    winnerId: null,
+                    winnerName: null,
+                    paidUsers: [],
+                    createdAt: new Date().toISOString()
+                });
+                state.pvpChallenges = trimPvpChallenges(state.pvpChallenges);
+                saveState(true);
+                saveWorldState(true);
+                showToast(`⏱️ Otwarto 15-minutowy Pojedynek Zysku (${formatPLN(stake)})! Czekaj na rywala.`, "ok");
+                renderAll();
+                return true;
             });
-            state.pvpChallenges = trimPvpChallenges(state.pvpChallenges);
-            saveState(true);
-            saveWorldState(true);
-            showToast(`⏱️ Otwarto 15-minutowy Pojedynek Zysku (${formatPLN(stake)})! Czekaj na rywala.`, "ok");
-            renderAll();
         }
 
-        function acceptPvpChallenge(chId) {
+        function acceptPvpChallenge(chId, fromModal = false) {
             if (!currentUser) return;
             const ch = (state.pvpChallenges || []).find(x => x.id === chId);
             if (!ch || ch.status !== "OPEN") return showToast("To wyzwanie nie jest już otwarte.", "err");
@@ -23031,33 +24052,63 @@
             }
             if (ch.stake > state.wallet.balance) return showToast("Za mało środków na przyjęcie wyzwania!", "err");
 
-            mutateWallet({
-                delta: -ch.stake,
-                type: "PVP_ACCEPT",
-                desc: ch.mode === "MATCH"
-                    ? `Przyjęcie PvP 1v1: ${ch.matchLabel} (${pvpSideLabel(ch.opponentSide, ch.matchLabel)})`
-                    : `Przyjęcie Pojedynku 15-min vs ${ch.creatorName}`,
-                wagered: ch.stake
+            const key = `pvp:accept:${chId}`;
+            const action = armOrCheckDirectConfirm("pvp", key, {
+                chId, stake: ch.stake, fromModal: !!fromModal, btnConfirmLabel: `Potwierdź (${formatPLN(ch.stake)})`
             });
+            if (action === "ARMED") {
+                showToast(`Kliknij ponownie, aby przyjąć wyzwanie za ${formatPLN(ch.stake)}.`, "gold");
+                return;
+            }
+            if (action !== "COMMIT") return;
 
-            ch.opponentId = currentUser.id;
-            ch.opponentName = state.user.username;
-            ch.opponentVip = state.user.vipTier || "BRONZE";
-            ch.status = "ACTIVE";
-            if (ch.mode === "DUEL_15M") {
-                const now = Date.now();
-                ch.startedAt = new Date(now).toISOString();
-                ch.endsAt = new Date(now + 15 * 60_000).toISOString();
-                ch.opponentStartBal = state.wallet.balance;
-                ch.opponentCurNet = 0;
-            }
-            saveState(true);
-            saveWorldState(true);
-            if (typeof postSystemChatMessage === "function") {
-                postSystemChatMessage(`⚔️ ${state.user.username} przyjął wyzwanie PvP od ${ch.creatorName} o pulę ${formatPLN(ch.stake * 2)}!`);
-            }
-            showToast(`⚔️ Przyjęto wyzwanie! Pula: ${formatPLN(ch.stake * 2)} (0% marży).`, "ok");
-            renderAll();
+            runDirectConfirmCommit("pvp", key, () => {
+                const freshCh = (state.pvpChallenges || []).find(x => x.id === chId);
+                if (!freshCh || freshCh.status !== "OPEN") {
+                    showToast("To wyzwanie nie jest już otwarte.", "err");
+                    return false;
+                }
+                if (freshCh.mode === "MATCH") {
+                    const fm = findAnyMatchById(freshCh.matchId);
+                    if (!fm || fm.status !== "SCHEDULED") {
+                        showToast("Mecz z tego wyzwania już się rozpoczął.", "err");
+                        return false;
+                    }
+                }
+                if (freshCh.stake > state.wallet.balance) {
+                    showToast("Za mało środków na przyjęcie wyzwania!", "err");
+                    return false;
+                }
+                mutateWallet({
+                    delta: -freshCh.stake,
+                    type: "PVP_ACCEPT",
+                    desc: freshCh.mode === "MATCH"
+                        ? `Przyjęcie PvP 1v1: ${freshCh.matchLabel} (${pvpSideLabel(freshCh.opponentSide, freshCh.matchLabel)})`
+                        : `Przyjęcie Pojedynku 15-min vs ${freshCh.creatorName}`,
+                    wagered: freshCh.stake
+                });
+
+                freshCh.opponentId = currentUser.id;
+                freshCh.opponentName = state.user.username;
+                freshCh.opponentVip = state.user.vipTier || "BRONZE";
+                freshCh.status = "ACTIVE";
+                if (freshCh.mode === "DUEL_15M") {
+                    const now = Date.now();
+                    freshCh.startedAt = new Date(now).toISOString();
+                    freshCh.endsAt = new Date(now + 15 * 60_000).toISOString();
+                    freshCh.opponentStartBal = state.wallet.balance;
+                    freshCh.opponentCurNet = 0;
+                }
+                if (fromModal && typeof closePvpMatchPreview === "function") closePvpMatchPreview();
+                saveState(true);
+                saveWorldState(true);
+                if (typeof postSystemChatMessage === "function") {
+                    postSystemChatMessage(`⚔️ ${state.user.username} przyjął wyzwanie PvP od ${freshCh.creatorName} o pulę ${formatPLN(freshCh.stake * 2)}!`);
+                }
+                showToast(`⚔️ Przyjęto wyzwanie! Pula: ${formatPLN(freshCh.stake * 2)} (0% marży).`, "ok");
+                renderAll();
+                return true;
+            });
         }
 
         // Znacznik w world_state może zniknąć, gdy inny gracz nadpisze świat starszą wersją. Dlatego wypłatę
@@ -23418,7 +24469,22 @@
                     listEl.dataset.sig = "EMPTY";
                     listEl.innerHTML = `<p class="muted" style="text-align:center; padding:22px;">Brak aktywnych wyzwań PvP. Rzuć pierwsze wyzwanie powyżej!</p>`;
                 }
+                if (typeof directBetConfirm !== "undefined" && directBetConfirm.scope === "pvp" && directBetConfirm.key.startsWith("pvp:accept:")) {
+                    disarmDirectConfirm("pvp", true);
+                    showToast("⏰ Wybrane wyzwanie PvP nie jest już otwarte.", "gold");
+                }
+                if (typeof updatePvpCreateConfirmDOM === "function") updatePvpCreateConfirmDOM();
+                if (typeof syncInlineDirectConfirmButtons === "function") syncInlineDirectConfirmButtons();
                 return;
+            }
+            if (typeof directBetConfirm !== "undefined" && directBetConfirm.scope === "pvp" && directBetConfirm.key.startsWith("pvp:accept:")) {
+                const armedId = directBetConfirm.meta?.chId;
+                const armedCh = list.find(x => x.id === armedId);
+                const armedMatch = armedCh?.mode === "MATCH" ? findAnyMatchById(armedCh.matchId) : null;
+                if (!armedCh || armedCh.status !== "OPEN" || (armedCh.mode === "MATCH" && (!armedMatch || armedMatch.status !== "SCHEDULED"))) {
+                    disarmDirectConfirm("pvp", true);
+                    showToast("⏰ Wybrane wyzwanie PvP zostało zamknięte lub rozpoczęte.", "gold");
+                }
             }
             const visibleChallenges = list.slice(0, 30);
             const pvpSig = `${lastLeaderboardRefreshAt}|${state.user.username}|${state.user.vipTier}|${state.shop?.activeTitle || ""}|${state.shop?.activeFrame || ""}|${state.shop?.activeNickColor || ""}|${state.shop?.activeWallpaper || ""}|` +
@@ -23428,6 +24494,8 @@
                 }).join(",");
             if (listEl.dataset.sig === pvpSig) {
                 updateCountdownsOnly();
+                if (typeof updatePvpCreateConfirmDOM === "function") updatePvpCreateConfirmDOM();
+                if (typeof syncInlineDirectConfirmButtons === "function") syncInlineDirectConfirmButtons();
                 return;
             }
             listEl.dataset.sig = pvpSig;
@@ -23473,7 +24541,7 @@
                 if (ch.status === "OPEN") {
                     actionBtn = isMine
                         ? `<button type="button" class="btn btn-secondary btn-sm" onclick="cancelPvpChallenge('${esc(ch.id)}')">↩️ Anuluj wyzwanie</button>`
-                        : `<button type="button" class="btn btn-gold btn-sm" onclick="acceptPvpChallenge('${esc(ch.id)}')">⚔️ Przyjmij kontrę (${formatPLN(ch.stake)})</button>`;
+                        : `<button type="button" class="btn btn-gold btn-sm" data-dc-key="pvp:accept:${esc(ch.id)}" onclick="acceptPvpChallenge('${esc(ch.id)}')">⚔️ Przyjmij kontrę (${formatPLN(ch.stake)})</button>`;
                 }
                 const previewBtn = isMatch
                     ? (liveMatch
@@ -23494,6 +24562,8 @@
                   </div>
                 </div>`;
             }).join("") + `</div>`;
+            if (typeof updatePvpCreateConfirmDOM === "function") updatePvpCreateConfirmDOM();
+            if (typeof syncInlineDirectConfirmButtons === "function") syncInlineDirectConfirmButtons();
         }
 
         /* ---------- 11D. Powiadomienia o nowych wyzwaniach PvP + podgląd meczu wyzwania ---------- */
@@ -23634,6 +24704,9 @@
 
         function closePvpMatchPreview() {
             pvpPreviewOpenId = null;
+            if (typeof directBetConfirm !== "undefined" && directBetConfirm.scope === "pvp" && directBetConfirm.key.startsWith("pvp:accept:") && directBetConfirm.meta?.fromModal) {
+                disarmDirectConfirm("pvp", true);
+            }
             const modal = document.getElementById("pvpPreviewModal");
             if (modal) {
                 modal.classList.remove("open");
@@ -23685,7 +24758,7 @@
             if (ch.status === "OPEN") {
                 action = isMine
                     ? `<button type="button" class="btn btn-secondary" onclick="closePvpMatchPreview(); cancelPvpChallenge('${esc(ch.id)}')">↩️ Anuluj wyzwanie</button>`
-                    : `<button type="button" class="btn btn-gold" onclick="closePvpMatchPreview(); acceptPvpChallenge('${esc(ch.id)}')">⚔️ Przyjmij za ${formatPLN(ch.stake)}</button>`;
+                    : `<button type="button" class="btn btn-gold" data-dc-key="pvp:accept:${esc(ch.id)}" onclick="acceptPvpChallenge('${esc(ch.id)}', true)">⚔️ Przyjmij za ${formatPLN(ch.stake)}</button>`;
             }
 
             bodyEl.innerHTML = `
@@ -23723,6 +24796,11 @@
                 <button type="button" class="btn btn-secondary" onclick="closePvpMatchPreview(); selectedLeague='${esc(match.league)}'; navigate('sportsbook');">⚽ Otwórz Piłkę Nożną</button>
                 ${action}
               </div>`;
+            if (typeof directBetConfirm !== "undefined" && directBetConfirm.scope === "pvp" && directBetConfirm.key === `pvp:accept:${ch.id}` && (ch.status !== "OPEN" || match.status !== "SCHEDULED")) {
+                disarmDirectConfirm("pvp", true);
+                showToast("⏰ To wyzwanie PvP nie jest już otwarte.", "gold");
+            }
+            if (typeof syncInlineDirectConfirmButtons === "function") syncInlineDirectConfirmButtons();
         }
 
         document.addEventListener("keydown", e => {
@@ -33195,20 +34273,50 @@
 
             window.cashOut = function (id) {
                 const b = state.bets.find(x => x.id === id);
-                const v = b ? cashOutValue(b) : 0;
+                if (!b || b.status !== "PENDING") return showToast("Ten kupon nie jest już aktywny.", "err");
+                const v = cashOutValue(b);
                 if (v <= 0) return showToast("Wykup dla tego kuponu jest niedostępny.", "err");
-                b.status = "CASHED";
-                b.actualPayout = v;
-                trackActivity(d => { d.bc++; });
-                mutateWallet({
-                    delta: v,
-                    type: "CASHOUT",
-                    desc: `Wykup kuponu #${b.id.slice(-5).toUpperCase()} (${b.type})`,
-                    won: v
+
+                const key = `cashout:${id}`;
+                const action = armOrCheckDirectConfirm("cashout", key, {
+                    id, seenValue: v, btnConfirmLabel: `Potwierdź wykup (${formatPLN(v)})`
                 });
-                saveState(true);
-                showToast(`💸 Wykupiono kupon za ${formatPLN(v)}`, "ok");
-                renderAll();
+                if (action === "ARMED") {
+                    showToast(`Kliknij ponownie, aby wykupić kupon za ${formatPLN(v)}.`, "gold");
+                    return;
+                }
+                if (action !== "COMMIT") return;
+
+                const freshVal = cashOutValue(b);
+                if (b.status !== "PENDING" || freshVal <= 0) {
+                    disarmDirectConfirm("cashout", false);
+                    return showToast("Wykup dla tego kuponu nie jest już dostępny.", "err");
+                }
+                if (freshVal < (directBetConfirm.meta?.seenValue || 0)) {
+                    directBetConfirm.meta.seenValue = freshVal;
+                    directBetConfirm.meta.btnConfirmLabel = `Potwierdź wykup (${formatPLN(freshVal)})`;
+                    directBetConfirm.armedAt = Date.now();
+                    directBetConfirm.expiresAt = Date.now() + DIRECT_CONFIRM_TTL_MS;
+                    syncInlineDirectConfirmButtons();
+                    return showToast(`Kwota wykupu spadła do ${formatPLN(freshVal)} — potwierdź ponownie.`, "gold");
+                }
+
+                runDirectConfirmCommit("cashout", key, () => {
+                    if (b.status !== "PENDING") return false;
+                    b.status = "CASHED";
+                    b.actualPayout = freshVal;
+                    trackActivity(d => { d.bc++; });
+                    mutateWallet({
+                        delta: freshVal,
+                        type: "CASHOUT",
+                        desc: `Wykup kuponu #${b.id.slice(-5).toUpperCase()} (${b.type})`,
+                        won: freshVal
+                    });
+                    saveState(true);
+                    showToast(`💸 Wykupiono kupon za ${formatPLN(freshVal)}`, "ok");
+                    renderAll();
+                    return true;
+                });
             };
 
             const _renderActiveBets = renderActiveBetsSidebar;
@@ -33225,17 +34333,21 @@
                         if (btn) btn.remove();
                         return;
                     }
+                    const dcKey = `cashout:${b.id}`;
                     const lbl = `💸 Wykup ${formatPLN(v)}`;
                     if (!btn) {
                         btn = document.createElement("button");
                         btn.type = "button";
                         btn.className = "btn btn-gold btn-sm cashout-inline-btn";
                         btn.style.cssText = "width:100%;margin-top:6px;";
+                        btn.setAttribute("data-dc-key", dcKey);
                         slot.appendChild(btn);
                     }
-                    if (btn.textContent !== lbl) btn.textContent = lbl;
+                    btn.dataset.dcOrigHtml = lbl;
+                    if (!isDirectConfirmArmed(dcKey) && btn.textContent !== lbl) btn.textContent = lbl;
                     btn.onclick = () => window.cashOut(b.id);
                 });
+                if (typeof syncInlineDirectConfirmButtons === "function") syncInlineDirectConfirmButtons();
             };
 
             /* ---------- 3. RELACJA ZDARZEŃ POD MECZEM LIVE ---------- */
